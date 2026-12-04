@@ -76,7 +76,7 @@ test('VAPID: la firma si verifica con la chiave pubblica e i campi sono quelli a
 test('le chiavi del server si salvano cifrate e si ritrovano', () => {
   const file = path.join(process.env.DATA_DIR, 'push-vapid.json');
   assert.ok(fs.existsSync(file));
-  assert.equal(fs.statSync(file).mode & 0o077, 0, 'solo il proprietario');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o077, 0, 'solo il proprietario'); // Windows non ha i permessi unix
   assert.ok(!fs.readFileSync(file, 'utf8').includes(wp.publicKey()), 'il file non è in chiaro');
 });
 
