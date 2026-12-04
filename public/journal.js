@@ -152,6 +152,9 @@ function place() {
   document.documentElement.style.setProperty('--j-top', `${top}px`);
 }
 
+/** Apre il banner del Registro (da una notifica di sistema). */
+export function openJournal() { if (box) setOpen(true); }
+
 export function initJournal() {
   box = $('#journal');
   if (!box) return;
