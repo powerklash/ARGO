@@ -5,6 +5,7 @@ import { t, LANGS, getLang, setLang } from './i18n.js';
 import { state, $, api, el, toast, pref, errorText, isAdmin } from './state.js';
 import { networkSection, networkPending } from './network.js';
 import { usbSection } from './usb.js';
+import { pushSection } from './push.js';
 
 const FLASH_KINDS = ['person', 'vehicle', 'pet', 'face', 'package', 'motion'];
 let app = null;
@@ -652,6 +653,7 @@ async function build() {
     if ('Notification' in window && Notification.permission === 'granted') note.textContent = t('set.notifyGranted');
     body.append(section(t('set.alerts'), 'Notification' in window ? el('div', { class: 'srow-inline' },
       el('button', { type: 'button', onclick: async () => { const r = await Notification.requestPermission(); note.textContent = t(r === 'granted' ? 'set.notifyGranted' : 'set.notifyDenied'); } }, t('set.notifyPerm')), note) : null));
+    body.append(pushSection());
     return;
   }
 
@@ -685,6 +687,9 @@ async function build() {
     el('div', { class: 'srow-inline' }, el('span', {}, t('set.test')), testCam,
       el('button', { type: 'button', onclick: test('person') }, t('set.testFlash')),
       el('button', { type: 'button', onclick: test('visitor') }, t('set.testBell')))));
+
+  // Notifiche su telefono e PC (anche a pagina chiusa)
+  body.append(pushSection());
 
   // Eventi e database
   const ev = {

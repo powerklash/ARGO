@@ -1,0 +1,63 @@
+// Traduzioni delle notifiche su telefono e PC (sezione delle Impostazioni).
+import { add } from './i18n.js';
+
+add({
+  'push.title': ['Notifiche su telefono e PC', 'Notifications on phone and PC', 'Notifications sur téléphone et PC', 'Benachrichtigungen auf Handy und PC', 'Notificaciones en el móvil y el PC'],
+  'push.hint': [
+    'Ricevi un avviso anche con Argo chiuso: persona rilevata, campanello, telecamera offline… Le scelte valgono solo per questo dispositivo. Il testo viaggia cifrato attraverso il servizio di notifiche del browser; i video non lasciano la tua rete.',
+    'Get an alert even when Argo is closed: person detected, doorbell, camera offline… The choices apply to this device only. The text travels encrypted through your browser’s notification service; video never leaves your network.',
+    'Recevez une alerte même quand Argo est fermé : personne détectée, sonnette, caméra hors ligne… Les choix ne valent que pour cet appareil. Le texte transite chiffré par le service de notifications du navigateur ; les vidéos ne quittent pas votre réseau.',
+    'Erhalten Sie eine Meldung auch bei geschlossenem Argo: Person erkannt, Klingel, Kamera offline … Die Auswahl gilt nur für dieses Gerät. Der Text läuft verschlüsselt über den Benachrichtigungsdienst des Browsers; Videos verlassen Ihr Netzwerk nicht.',
+    'Recibe un aviso incluso con Argo cerrado: persona detectada, timbre, cámara sin conexión… Las opciones valen solo para este dispositivo. El texto viaja cifrado por el servicio de notificaciones del navegador; los vídeos no salen de tu red.',
+  ],
+  'push.insecure': [
+    'Le notifiche richiedono una connessione HTTPS: apri Argo da un indirizzo che inizia con https://.',
+    'Notifications need an HTTPS connection: open Argo from an address starting with https://.',
+    'Les notifications exigent une connexion HTTPS : ouvrez Argo depuis une adresse commençant par https://.',
+    'Benachrichtigungen erfordern eine HTTPS-Verbindung: Öffnen Sie Argo über eine Adresse, die mit https:// beginnt.',
+    'Las notificaciones requieren una conexión HTTPS: abre Argo desde una dirección que empiece por https://.',
+  ],
+  'push.ios': [
+    'Su iPhone e iPad: tocca Condividi → «Aggiungi alla schermata Home», poi apri Argo da quell’icona (serve iOS 16.4 o successivo).',
+    'On iPhone and iPad: tap Share → “Add to Home Screen”, then open Argo from that icon (iOS 16.4 or later is required).',
+    'Sur iPhone et iPad : touchez Partager → « Sur l’écran d’accueil », puis ouvrez Argo depuis cette icône (iOS 16.4 ou plus récent requis).',
+    'Auf iPhone und iPad: Tippen Sie auf Teilen → „Zum Home-Bildschirm“ und öffnen Sie Argo dann über dieses Symbol (iOS 16.4 oder neuer erforderlich).',
+    'En iPhone y iPad: toca Compartir → «Añadir a pantalla de inicio» y abre Argo desde ese icono (se necesita iOS 16.4 o posterior).',
+  ],
+  'push.unsupported': ['Questo browser non supporta le notifiche push.', 'This browser does not support push notifications.', 'Ce navigateur ne prend pas en charge les notifications push.', 'Dieser Browser unterstützt keine Push-Benachrichtigungen.', 'Este navegador no admite notificaciones push.'],
+  'push.denied': [
+    'Il browser ha bloccato le notifiche per questo sito: consentile dalle impostazioni del sito (icona accanto all’indirizzo) e riprova.',
+    'The browser has blocked notifications for this site: allow them in the site settings (icon next to the address) and try again.',
+    'Le navigateur a bloqué les notifications pour ce site : autorisez-les dans les réglages du site (icône à côté de l’adresse) et réessayez.',
+    'Der Browser hat Benachrichtigungen für diese Seite blockiert: Erlauben Sie sie in den Seiteneinstellungen (Symbol neben der Adresse) und versuchen Sie es erneut.',
+    'El navegador ha bloqueado las notificaciones de este sitio: permítelas en los ajustes del sitio (icono junto a la dirección) y vuelve a intentarlo.',
+  ],
+  'push.on': ['Attiva su questo dispositivo', 'Enable on this device', 'Activer sur cet appareil', 'Auf diesem Gerät aktivieren', 'Activar en este dispositivo'],
+  'push.off': ['Disattiva su questo dispositivo', 'Disable on this device', 'Désactiver sur cet appareil', 'Auf diesem Gerät deaktivieren', 'Desactivar en este dispositivo'],
+  'push.active': ['Notifiche attive su questo dispositivo.', 'Notifications are on for this device.', 'Notifications activées sur cet appareil.', 'Benachrichtigungen sind auf diesem Gerät aktiv.', 'Notificaciones activadas en este dispositivo.'],
+  'push.inactive': ['Notifiche non attive su questo dispositivo.', 'Notifications are off for this device.', 'Notifications désactivées sur cet appareil.', 'Benachrichtigungen sind auf diesem Gerät nicht aktiv.', 'Notificaciones desactivadas en este dispositivo.'],
+  'push.failed': ['Non è stato possibile attivare le notifiche: {why}', 'Could not turn notifications on: {why}', 'Impossible d’activer les notifications : {why}', 'Benachrichtigungen konnten nicht aktiviert werden: {why}', 'No se pudieron activar las notificaciones: {why}'],
+  'push.kinds': ['Avvisami per', 'Notify me about', 'Me prévenir pour', 'Benachrichtigen bei', 'Avisarme de'],
+  'push.cams': ['Telecamere (togli la spunta per non ricevere avvisi da una telecamera)', 'Cameras (untick to stop alerts from a camera)', 'Caméras (décochez pour ne plus recevoir d’alertes d’une caméra)', 'Kameras (Haken entfernen, um keine Meldungen von einer Kamera zu erhalten)', 'Cámaras (quita la marca para no recibir avisos de una cámara)'],
+  'push.alerts': ['Allarmi di sistema', 'System alerts', 'Alertes système', 'Systemwarnungen', 'Alarmas del sistema'],
+  'push.muted': ['Non avvisarmi per questi soggetti riconosciuti', 'Do not notify me about these recognised subjects', 'Ne pas me prévenir pour ces sujets reconnus', 'Nicht benachrichtigen bei diesen erkannten Personen und Objekten', 'No avisarme de estos sujetos reconocidos'],
+  'push.mutedHint': [
+    'Se in un evento ci sono solo soggetti silenziati non ricevi la notifica; se c’è anche qualcuno di sconosciuto o non silenziato, la ricevi.',
+    'If an event only has muted subjects you get no notification; if someone unknown or not muted is there too, you do.',
+    'Si un événement ne contient que des sujets mis en sourdine, vous ne recevez rien ; s’il y a aussi un inconnu ou un sujet non mis en sourdine, vous êtes prévenu.',
+    'Betrifft ein Ereignis nur stummgeschaltete Personen oder Objekte, erhalten Sie keine Benachrichtigung; ist auch ein Unbekannter oder nicht Stummgeschalteter dabei, schon.',
+    'Si un evento solo tiene sujetos silenciados no recibes la notificación; si hay también alguien desconocido o no silenciado, sí.',
+  ],
+  'push.mutedNone': [
+    'Nessun soggetto con un nome: dai un nome a persone, animali e veicoli dalla finestra Eventi.',
+    'No named subjects yet: name people, pets and vehicles in the Events window.',
+    'Aucun sujet nommé : nommez les personnes, animaux et véhicules dans la fenêtre Événements.',
+    'Noch keine benannten Personen oder Objekte: Benennen Sie Personen, Tiere und Fahrzeuge im Fenster Ereignisse.',
+    'Ningún sujeto con nombre: pon nombre a personas, mascotas y vehículos en la ventana Eventos.',
+  ],
+  'push.test': ['Invia notifica di prova', 'Send a test notification', 'Envoyer une notification d’essai', 'Testbenachrichtigung senden', 'Enviar notificación de prueba'],
+  'push.testSent': ['Notifica di prova inviata.', 'Test notification sent.', 'Notification d’essai envoyée.', 'Testbenachrichtigung gesendet.', 'Notificación de prueba enviada.'],
+  'push.testFail': ['La notifica non è partita (risposta {status}).', 'The notification was not sent (status {status}).', 'La notification n’est pas partie (statut {status}).', 'Die Benachrichtigung wurde nicht gesendet (Status {status}).', 'La notificación no se envió (estado {status}).'],
+  'push.testGone': ['Il servizio di notifiche non riconosce più questo dispositivo: disattiva e riattiva le notifiche.', 'The notification service no longer recognises this device: turn notifications off and on again.', 'Le service de notifications ne reconnaît plus cet appareil : désactivez puis réactivez les notifications.', 'Der Benachrichtigungsdienst erkennt dieses Gerät nicht mehr: Deaktivieren und aktivieren Sie die Benachrichtigungen erneut.', 'El servicio de notificaciones ya no reconoce este dispositivo: desactiva y vuelve a activar las notificaciones.'],
+  'push.saved': ['Scelte salvate.', 'Choices saved.', 'Choix enregistrés.', 'Auswahl gespeichert.', 'Opciones guardadas.'],
+});
