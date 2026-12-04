@@ -1,6 +1,7 @@
 // Argo — interfaccia principale: griglia di riquadri, selezione, telecamere a batteria, modulo telecamera.
 import './client-log.js'; // per primo: raccoglie gli errori del browser per il bug report
 import './i18n-panel.js';
+import './i18n-journal.js';
 import { t, applyI18n, getLang, LANGS, setLang, fmtDate } from './i18n.js';
 import { state, $, $$, api, el, camById, toast, errorText, isAdmin } from './state.js';
 import './player.js';
@@ -12,6 +13,7 @@ import { svgIcon } from './icons.js';
 import { openPanel, closePanel, panelCam } from './panel.js';
 import { initSettings } from './settings.js';
 import { initEvents, openEventsFor } from './events.js';
+import { initJournal } from './journal.js';
 import { mountHa, fillHaRows, readHaRows } from './ha.js';
 
 // Icone occhio: aperto = privacy spenta, barrato = privacy attiva.
@@ -48,6 +50,7 @@ function mountStream(tile, quality) {
   const node = document.createElement('cam-stream');
   node.media = tile.dataset.id === state.selectedId ? 'video,audio' : 'video';
   tile.prepend(node);
+  applyZoom(tile); // lo zoom scelto resta anche quando il flusso cambia qualità
   node.src = `/go2rtc/api/ws?src=${encodeURIComponent(streamName(cam || { id: tile.dataset.id }, quality, withAudio))}`;
 }
 
@@ -87,6 +90,86 @@ function setSelected(id) {
     const tile = tid && tileOf(tid);
     if (tile && !tile.dataset.paused && tile.dataset.quality) mountStream(tile, tile.dataset.quality);
   }
+}
+
+// ---------- zoom con la rotella: solo ingrandimento digitale dell'immagine nel riquadro ----------
+// Rotella sul video in diretta: ingrandisce attorno al puntatore (fino a 8×); trascinando si sposta l'immagine; il
+// pulsante "N×" (o Esc) torna a 1×. Con la griglia a scorrimento la rotella serve a scorrere: lo zoom vale solo sul
+// riquadro selezionato o ingrandito.
+const ZOOM_MAX = 8;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+function clampPan(tile) {
+  const z = tile._zoom;
+  z.x = clamp(z.x, tile.clientWidth * (1 - z.k), 0);
+  z.y = clamp(z.y, tile.clientHeight * (1 - z.k), 0);
+}
+
+function applyZoom(tile) {
+  const z = tile._zoom;
+  if (!z) return;
+  const on = z.k > 1.001;
+  const node = tile.querySelector('cam-stream');
+  if (node) {
+    node.style.transformOrigin = '0 0';
+    node.style.transform = on ? `translate(${z.x}px, ${z.y}px) scale(${z.k})` : '';
+  }
+  tile.classList.toggle('zoomed', on);
+  tile.draggable = !on; // ingrandito: trascinare sposta l'immagine, non il riquadro
+  const badge = $('.zoom-badge', tile);
+  badge.hidden = !on;
+  if (on) badge.textContent = `${z.k.toFixed(1)}×`;
+}
+
+function resetZoom(tile) {
+  tile._zoom = { k: 1, x: 0, y: 0 };
+  applyZoom(tile);
+}
+
+function setupZoom(tile) {
+  tile._zoom = { k: 1, x: 0, y: 0 };
+  const badge = $('.zoom-badge', tile);
+  badge.title = t('zoom.reset');
+  badge.addEventListener('click', (e) => { e.stopPropagation(); resetZoom(tile); });
+  badge.addEventListener('dblclick', (e) => e.stopPropagation());
+  const overlay = '.bar, .cover, .priv-cover, .ha-icons, .ev-btn, .zoom-badge, .offline';
+  tile.addEventListener('wheel', (e) => {
+    if (!tile.classList.contains('live') || e.target.closest(overlay)) return;
+    const scrolls = grid.classList.contains('scroll') || grid.classList.contains('hscroll');
+    if (scrolls && tile.dataset.id !== state.selectedId && tile.dataset.id !== state.focusedId) return; // la rotella scorre la griglia
+    e.preventDefault();
+    const z = tile._zoom;
+    const rect = tile.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const k = clamp(z.k * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.002)), 1, ZOOM_MAX);
+    if (k === z.k) return;
+    // il punto sotto il puntatore resta fermo
+    z.x = px - (px - z.x) * (k / z.k);
+    z.y = py - (py - z.y) * (k / z.k);
+    z.k = k;
+    clampPan(tile);
+    applyZoom(tile);
+  }, { passive: false });
+  // Trascinamento per spostare l'immagine ingrandita.
+  let drag = null;
+  tile.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || tile._zoom.k <= 1.001 || e.target.closest(`${overlay}, .tools`)) return;
+    drag = { x: e.clientX, y: e.clientY, ox: tile._zoom.x, oy: tile._zoom.y, id: e.pointerId };
+    tile.setPointerCapture(e.pointerId);
+  });
+  tile.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    tile._zoom.x = drag.ox + e.clientX - drag.x;
+    tile._zoom.y = drag.oy + e.clientY - drag.y;
+    clampPan(tile);
+    applyZoom(tile);
+  });
+  const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+  tile.addEventListener('pointerup', endDrag);
+  tile.addEventListener('pointercancel', endDrag);
+  // La finestra cambia misura (vista, schermo intero): l'immagine ingrandita deve restare dentro il riquadro.
+  if (window.ResizeObserver) new ResizeObserver(() => { if (tile._zoom.k > 1.001) { clampPan(tile); applyZoom(tile); } }).observe(tile);
 }
 
 // ---------- telecamere a batteria ----------
@@ -362,6 +445,7 @@ function makeTile(cam) {
     <div class="flash"></div>
     <div class="ha-icons" hidden></div>
     <button class="ev-btn" data-act="events" data-i18n-title="tile.events"></button>
+    <button class="zoom-badge" type="button" hidden></button>
     <div class="bar">
       <span class="dot"></span><button class="priv-btn" hidden></button><span class="name"></span><span class="batt" hidden></span><span class="mode"></span><span class="bat-note"></span>
       <div class="tools">
@@ -397,6 +481,7 @@ function makeTile(cam) {
 
   tile.addEventListener('click', () => setSelected(cam.id));
   tile.addEventListener('dblclick', () => setFocus(state.focusedId === cam.id ? null : cam.id));
+  setupZoom(tile);
   $('.tools', tile).addEventListener('dblclick', (e) => e.stopPropagation());
   $('.tools', tile).addEventListener('click', (e) => {
     const btn = e.target.closest('button');
@@ -909,6 +994,7 @@ document.addEventListener('fullscreenchange', () => document.body.classList.togg
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   if (panelCam()) closePanel();
+  else if ($$('.tile.zoomed', grid).length) $$('.tile.zoomed', grid).forEach(resetZoom);
   else if (state.focusedId) setFocus(null);
   else setSelected(null);
 });
@@ -1004,6 +1090,7 @@ updateEmptyText();
 await reload();
 initSettings(app);
 initEvents(app);
+initJournal();
   initDonate();
   initUsage();
   initTimeline();

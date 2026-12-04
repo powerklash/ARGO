@@ -15,9 +15,13 @@ function connect() {
   es.addEventListener('visitor', (e) => onVisitor(JSON.parse(e.data)));
   es.addEventListener('status', (e) => document.dispatchEvent(new CustomEvent('camstatus', { detail: JSON.parse(e.data) })));
   es.addEventListener('privacy', (e) => document.dispatchEvent(new CustomEvent('campriv', { detail: JSON.parse(e.data) })));
-  es.addEventListener('event', (e) => { const ev = JSON.parse(e.data); onStored(ev); popupEvent(ev); refreshBadges(); });
-  es.addEventListener('event-update', () => { onStored(null); refreshBadges(); });
+  es.addEventListener('event', (e) => { const ev = JSON.parse(e.data); onStored(ev); popupEvent(ev); refreshBadges(); nudgeJournal(); });
+  es.addEventListener('event-update', () => { onStored(null); refreshBadges(); nudgeJournal(); });
+  // Allarmi di sistema: aprono, cambiano o si chiudono (il Registro li rilegge dal server).
+  es.addEventListener('alert', nudgeJournal);
+  es.addEventListener('alert-update', nudgeJournal);
 }
+const nudgeJournal = () => document.dispatchEvent(new CustomEvent('journal-nudge'));
 
 // ---------- lampo rosso (2 secondi in totale, con dissolvenza) ----------
 function flashTile(camId) {
@@ -959,6 +963,14 @@ async function openEvents() {
 let focusEventId = null;
 /** Apre gli eventi già filtrati su una telecamera (bottone sul riquadro). */
 export function openEventsFor(camId) { focusCam = camId; openEvents(); }
+/** Apre un evento preciso (dal Registro): se non è tra i più recenti della lista, lo si chiede al server. */
+export async function openEventById(id) {
+  focusEventId = id;
+  await openEvents();
+  if (selectedId !== id) {
+    try { showDetail(await api('GET', `/api/events/${id}`)); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+  }
+}
 
 // Un nuovo evento aggiorna la lista aperta (senza ricerca attiva).
 function onStored() {

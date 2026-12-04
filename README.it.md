@@ -20,6 +20,9 @@ Visualizzatore **multi-telecamera locale** per PC e telefono. Reolink, Eufy (P2P
 - **Registrazioni dell'hub Reolink** nell'elenco eventi (copia leggera scaricata dall'hub o dalla scheda, originale scaricabile), con un tag di provenienza (interno, archivio, hub Reolink, cloud Eufy).
 - **Tag sugli eventi e falsi allarmi**: filtro con più tag insieme; si può togliere un tag; un evento incendio/allagamento segnato come falso allarme insegna alla telecamera a ignorare quella zona.
 - **Controlli del live**: ferma/avvia ogni telecamera, finestra fluttuante (picture-in-picture) per quella scelta, telecamera offline con l'ultima immagine in verde e un pulsante per aprirne gli eventi.
+- **Registro**: un banner flottante e richiudibile a sinistra della griglia che elenca, a righe di testo, tutto ciò che accade, dal più recente e raggruppato per giorno: "Persona rilevata in Giardino", "Campanello suonato in Ingresso", "Garage è offline", "Spazio insufficiente sul server"… Ha i filtri (eventi, movimento, allarmi) e un contatore dei non letti; una riga che appartiene a un evento apre quell'evento.
+- **Allarmi di sistema** (amministratore): poco spazio libero sul disco del server e su quello dell'archivio, telecamera offline (e di nuovo online; le telecamere a batteria che dormono non contano mai come offline), batteria scarica, archivio non raggiungibile, copia di sicurezza fallita o vecchia, certificato HTTPS in scadenza ed errori generici del programma. Soglie e allarmi attivi sono in Impostazioni → Allarmi di sistema; l'allarme si apre quando il problema comincia e si segna come risolto quando finisce (con un margine, per non aprirsi e chiudersi di continuo vicino alla soglia).
+- **Zoom con la rotella del mouse** su una telecamera in diretta: ingrandisce l'immagine dentro la sua finestra fino a 8× attorno al puntatore (zoom digitale, non PTZ), si trascina per spostarla, Esc o il pulsante "N×" per tornare a 1×. Con le viste a scorrimento la rotella ingrandisce solo la telecamera selezionata o ingrandita, così può ancora scorrere la griglia.
 - **Timeline**: i filmati disposti come in un programma di montaggio, una traccia per telecamera (le sovrapposizioni su righe distinte), riprodotti in ordine di orario nell'arco di tempo scelto. Zoom con la rotella, barra rossa trascinabile, le telecamere attive nello stesso momento accanto al video principale, rallentatore e velocità aumentata.
 - **Esclusioni dalle registrazioni**: per ogni telecamera si scelgono i tipi di evento da non registrare (incendio e allagamento si registrano sempre).
 - **Cursori di visibilità** per il riconoscimento di volti, animali e veicoli; i soggetti con nome sono colorati per tipo.
@@ -47,6 +50,10 @@ Visualizzatore **multi-telecamera locale** per PC e telefono. Reolink, Eufy (P2P
 ![Veicoli con suggerimento di unione](docs/screenshots/vehicles.png)
 
 ![Animali](docs/screenshots/pets.png)
+
+**Registro**: eventi e allarmi di sistema a righe di testo, dal più recente. Una riga che ha un evento lo apre:
+
+![Registro](docs/screenshots/journal.png)
 
 **Allerta incendio e allagamento**: compaiono sirena e banner quando una telecamera vede fiamme o acqua sul pavimento.
 

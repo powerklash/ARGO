@@ -759,6 +759,19 @@ async function build() {
   body.append(section(t('set.hazard'), el('p', { class: 'note' }, t('set.hazardHint')), row(t('set.hzSens'), hzSens), ...hzRows.map((r) => r.node), learnedRow()));
 
   // Segnalazione di un problema
+  // Allarmi di sistema (Registro)
+  const AL_TYPES = ['disk-host', 'disk-archive', 'cam-offline', 'cam-online', 'battery-low', 'archive-down', 'backup', 'cert', 'error'];
+  const al = {
+    enabled: check(t('set.sysAlertsOn'), s.alerts.enabled),
+    kinds: Object.fromEntries(AL_TYPES.map((k) => [k, check(t(`al.${k}`), s.alerts.kinds.includes(k))])),
+    gb: number(s.alerts.diskMinFreeGb, 0, 100000),
+    pct: number(s.alerts.diskMinFreePct, 0, 90),
+    offline: number(s.alerts.offlineAfterSec, 30, 3600),
+    battery: number(s.alerts.batteryPct, 1, 90),
+  };
+  body.append(section(t('set.sysAlerts'), el('p', { class: 'note' }, t('set.sysAlertsHint')), al.enabled.node,
+    el('div', { class: 'checks' }, Object.values(al.kinds).map((k) => k.node)),
+    row(t('set.alDiskGb'), al.gb), row(t('set.alDiskPct'), al.pct), row(t('set.alOffline'), al.offline), row(t('set.alBattery'), al.battery)));
   body.append(bugReportSection());
 
   // Salvataggio
@@ -767,6 +780,10 @@ async function build() {
       wakeLimit: Number(wake.value),
       flash: { kinds: FLASH_KINDS.filter((k) => flash[k].input.checked), motionFallback: fallback.input.checked },
       events: { enabled: ev.enabled.input.checked, snapshot: ev.snapshot.input.checked, clipSeconds: Number(ev.clip.value), retentionDays: Number(ev.keep.value), cooldown: Number(ev.cooldown.value) },
+      alerts: {
+        enabled: al.enabled.input.checked, kinds: AL_TYPES.filter((k) => al.kinds[k].input.checked),
+        diskMinFreeGb: Number(al.gb.value), diskMinFreePct: Number(al.pct.value), offlineAfterSec: Number(al.offline.value), batteryPct: Number(al.battery.value),
+      },
       doorbell: { popup: popup.input.checked, notify: notify.input.checked, chime: chime.input.checked, autoCloseSeconds: Number(autoClose.value) },
       recognition: {
         faces: rec.faces.input.checked, vehicles: rec.vehicles.input.checked, pets: rec.pets.input.checked, faceThreshold: Number(thr.value), petThreshold: Number(petThr.value),

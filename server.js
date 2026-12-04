@@ -41,6 +41,7 @@ import { validateNetwork } from './lib/netconfig.js';
 import { listUsb, validateUsb } from './lib/usbdisks.js';
 import * as battery from './lib/battery.js';
 import * as hazard from './lib/hazard.js';
+import * as sysAlerts from './lib/alerts.js';
 import * as secrets from './lib/secrets.js';
 import * as live from './lib/live-connections.js';
 import * as mdi from './lib/mdi.js';
@@ -1393,6 +1394,7 @@ front.listen(PORT, HOST, () => {
   archive.start();
   battery.start(() => cameras);
   hazard.start(() => cameras, events.raise);
+  sysAlerts.start({ getCameras: () => cameras });
   events.start({
     getCameras: () => cameras,
     patchCamera: (id, patch) => {
