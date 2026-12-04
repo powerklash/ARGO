@@ -28,6 +28,8 @@ import { cleanSkipKinds } from './lib/record-policy.js';
 import { usage } from './lib/usage.js';
 import { describeError } from './lib/api-errors.js';
 import * as recognitionRoutes from './lib/routes-events.js';
+import * as pushRoutes from './lib/routes-push.js';
+import * as notify from './lib/notify.js';
 import { safeRel, parseRange } from './lib/http-files.js';
 import * as hazardLearn from './lib/hazard-learn.js';
 import * as privacy from './lib/privacy.js';
@@ -872,6 +874,9 @@ api.post('/api/eufy/login', 'admin', async ({ req, res }) => {
 // ----- riconoscimento, soggetti ed eventi (lib/routes-events.js) -----
 recognitionRoutes.register(api, { json, readBody, HttpError, getCameras: () => cameras, byId });
 
+// ----- notifiche push (lib/routes-push.js) -----
+pushRoutes.register(api, { json, readBody, HttpError });
+
 // ----- telecamere -----
 api.get('/api/cameras', 'user', ({ res, user, level }) => json(res, 200, cameras.filter((c) => level(c.id) > 0).map((c) => pubFor(user, c))));
 api.put('/api/cameras/order', 'admin', async ({ req, res }) => { // prima di /api/cameras/:id
@@ -1248,7 +1253,7 @@ function serveStatic(res, pathname, req) {
 }
 
 const redirectToLogin = (res, url) => {
-  const next = url.pathname === '/' ? '' : `?next=${encodeURIComponent(url.pathname + url.search)}`;
+  const next = url.pathname === '/' && !url.search ? '' : `?next=${encodeURIComponent(url.pathname + url.search)}`; // /?event=12 (da una notifica) torna all'evento dopo l'accesso
   res.writeHead(302, { Location: `/login.html${next}`, 'Cache-Control': 'no-store' }).end();
 };
 
@@ -1395,6 +1400,7 @@ front.listen(PORT, HOST, () => {
   battery.start(() => cameras);
   hazard.start(() => cameras, events.raise);
   sysAlerts.start({ getCameras: () => cameras });
+  notify.start({ getCameras: () => cameras });
   events.start({
     getCameras: () => cameras,
     patchCamera: (id, patch) => {
