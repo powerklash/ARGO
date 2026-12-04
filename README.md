@@ -20,6 +20,9 @@ A **local-first multi-camera viewer** for PC and phone. Watch Reolink, Eufy (loc
 - **Reolink hub recordings** appear in the event list (light copy downloaded from the hub or SD card, original downloadable), each event tagged with its source (internal, archive, Reolink hub, Eufy cloud).
 - **Event tags and false alarms**: filter events by several tags at once; remove a tag; mark a fire/flood event as a false alarm and the camera learns to ignore that area.
 - **Live view controls**: stop/start any camera, a floating (picture-in-picture) window for the selected camera, an offline camera shows its last image in green, and a per-camera button opens its events.
+- **Activity log**: a collapsible banner floating on the left of the grid that lists, as plain text lines, everything that happens, newest first and grouped by day: "Person detected at Garden", "Doorbell rang at Front door", "Garage is offline", "Low disk space on the server"… It has filters (events, motion, alerts) and an unread counter, and a line that belongs to an event opens that event.
+- **System alerts** (administrator): low free space on the server disk and on the archive disk, camera offline (and back online; battery cameras that are asleep never count as offline), battery low, archive unreachable, backup failed or outdated, HTTPS certificate about to expire, and generic program errors. Thresholds and which alerts are on are in Settings → System alerts; an alert opens when the problem starts and is marked as resolved when it is over (with a margin, so it does not flap around the threshold).
+- **Zoom with the mouse wheel** on a live camera: enlarges the picture inside its window up to 8× around the pointer (digital zoom, not PTZ), drag to move it, Esc or the "N×" button to go back to 1×. With the scrolling grid layouts the wheel zooms only the selected or enlarged camera, so it can still scroll the grid.
 - **Timeline**: clips laid out like in a video editor, one track per camera (overlaps on separate rows), played in time order over the range you choose. Mouse-wheel zoom, draggable playhead, cameras active at the same moment shown beside the main view, slow-motion and fast speeds.
 - **Recording exclusions**: per camera, choose the event types that are not recorded (fire and flood always are).
 - **Recognition visibility sliders** for faces, pets and vehicles; named subjects are coloured by type.
@@ -47,6 +50,10 @@ A **local-first multi-camera viewer** for PC and phone. Watch Reolink, Eufy (loc
 ![Vehicles with a merge suggestion](docs/screenshots/vehicles.png)
 
 ![Pets](docs/screenshots/pets.png)
+
+**Activity log**: events and system alerts as plain text lines, newest first. A line that has an event opens it:
+
+![Activity log](docs/screenshots/journal.png)
 
 **Fire and flood alerts**: a siren and a banner appear when a camera sees flames or water on the floor.
 
