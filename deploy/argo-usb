@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Argo — dischi USB (chiavette, dischi esterni) collegati al computer: montaggio e smontaggio.
+#
+#   argo-usb                       elenca i dischi USB visti dal sistema e dove sono montati
+#   argo-usb --mount sdb1          monta la partizione in /mnt/usb-<etichetta> e crea la cartella "Argo" per l'app
+#   argo-usb --umount sdb1         smonta la partizione (da fare PRIMA di scollegare il disco)
+#   argo-usb --probe               controlla se questo sistema è supportato (esce con 3 se no)
+#
+# Cosa fa: monta senza permessi speciali né programmi (nosuid, nodev, noexec), con il driver del kernel. Nei file system
+# con proprietari (ext4, xfs, btrfs) crea nella radice del disco la cartella "Argo", dell'utente dell'app: è lì che si
+# scrive (archivio degli eventi, copie di sicurezza); nei file system senza proprietari (exFAT, NTFS, FAT) il disco intero
+# appartiene all'utente dell'app. Non formatta, non ripara e non scrive altro sul disco; non monta nulla da solo: ogni
+# montaggio parte da un clic nelle Impostazioni di Argo (Dischi USB) o da questo comando. Dopo un riavvio i dischi
+# vanno montati di nuovo.
+#
+# L'app (senza privilegi) fa le sue richieste creando $DATA_DIR/usb-request (JSON); l'unità argo-usb.path avvia
+# "argo-usb --request", che le riconvalida (argo-usb-helper.mjs, stesse regole del server, contro i dischi che il sistema
+# vede in quel momento) prima di toccare qualsiasi cosa. Non gira nei contenitori (Proxmox/LXC): lì il disco si collega
+# dall'host e si passa al contenitore come punto di mount.
+set -euo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+export LC_ALL=C.UTF-8 LANG=C.UTF-8
+umask 077
+
+# Percorsi: modificabili con variabili d'ambiente solo per i test (ARGO_USB_DRY=1: non monta nulla, scrive i comandi in ARGO_USB_DRYLOG).
+ENV_FILE="${ARGO_ENV_FILE:-/etc/cam-app.env}"
+APP_DIR="${APP_DIR:-/opt/cam-app}"
+HELPER="${ARGO_USB_HELPER:-$APP_DIR/deploy/argo-usb-helper.mjs}"
+STATUS_DIR="${ARGO_USB_STATUS_DIR:-/var/lib/argo-usb}"   # di root, leggibile da tutti: l'app mostra usb-status.json
+OWNER="${ARGO_USB_OWNER:-camapp}"                        # utente dell'app: proprietario della cartella "Argo"
+DRY="${ARGO_USB_DRY:-}"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
+ERRMSG=""
+die() { ERRMSG="$*"; printf '\033[1;31mErrore:\033[0m %s\n' "$*" >&2; exit 1; }
+
+RECORD=0; R_ACTION=""; R_DEVICE=""; R_MP=""; REQ_WORK=""; REQFILE=""
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  if [ "$RECORD" -eq 1 ]; then
+    ST_FILE="$STATUS_DIR/usb-status.json" ST_ACTION="${R_ACTION:-request}" ST_DEVICE="$R_DEVICE" ST_MOUNTPOINT="$R_MP" \
+      ST_OK="$([ "$rc" -eq 0 ] && echo 1 || echo 0)" ST_ERROR="$(printf '%s' "$ERRMSG" | tr -d '\n\r' | head -c 300)" \
+      ST_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" node "$HELPER" status 2>/dev/null || true
+  fi
+  [ -z "$REQ_WORK" ] || rm -rf "$REQ_WORK"
+  [ -z "$REQFILE" ] || rm -f "$REQFILE"   # una richiesta si consuma sempre, anche se qualcosa va storto: l'unità non deve ripartire in giro
+  exit "$rc"
+}
+trap on_exit EXIT
+
+in_container() {
+  [ -z "${ARGO_TEST:-}" ] || return 1
+  command -v systemd-detect-virt >/dev/null 2>&1 && [ "$(systemd-detect-virt -c 2>/dev/null || true)" != none ]
+}
+run() { # run COMANDO… — in prova si scrive soltanto; i comandi non ereditano il blocco (fd 9), perché qualcuno resta in vita (ntfs-3g)
+  if [ -n "$DRY" ]; then printf '%s\n' "$*" >> "${ARGO_USB_DRYLOG:-/dev/null}"; return 0; fi
+  "$@" 9>&-
+}
+
+# Cartella "Argo" nella radice del disco, dell'utente dell'app (mai seguendo collegamenti simbolici messi sul disco).
+prepare_dir() { # prepare_dir PUNTO-DI-MONTAGGIO
+  local d="$1/Argo"
+  if [ -L "$d" ]; then warn "$d è un collegamento simbolico: lo lascio stare"; return 0; fi
+  [ -e "$d" ] || run mkdir -m 0700 "$d" || { warn "non riesco a creare $d"; return 0; }
+  [ -n "$DRY" ] || [ -d "$d" ] || return 0
+  run chown --no-dereference "$OWNER_UID:$OWNER_GID" "$d" 2>/dev/null || true   # nei file system senza proprietari non serve
+}
+
+do_mount() {
+  [ -n "$R_MP" ] && [ ! -e "$R_MP" ] && [ ! -L "$R_MP" ] || die "Punto di montaggio non disponibile"
+  run mkdir -m 0755 "$R_MP" || die "Montaggio non riuscito"
+  log "monto $R_DEVPATH ($R_FSTYPE) in $R_MP"
+  if ! run mount -t "$R_TYPE" -o "$R_OPTIONS" "$R_DEVPATH" "$R_MP" 2> "$REQ_WORK/err"; then
+    # NTFS: i kernel più vecchi non hanno il driver ntfs3; se c'è ntfs-3g si prova con quello
+    if [ "$R_TYPE" = ntfs3 ] && command -v mount.ntfs-3g >/dev/null 2>&1 \
+       && run mount -t ntfs-3g -o "$R_OPTIONS" "$R_DEVPATH" "$R_MP" 2> "$REQ_WORK/err"; then
+      :
+    else
+      warn "mount: $(head -c 300 "$REQ_WORK/err" | tr '\n' ' ')"
+      run rmdir "$R_MP" 2>/dev/null || true
+      die "Montaggio non riuscito: il disco non si legge (file system danneggiato o non supportato)"
+    fi
+  fi
+  prepare_dir "$R_MP"
+  log "montato: $R_MP"
+}
+
+do_umount() {
+  case "$R_MP" in /mnt/usb-*) ;; *) die "Il disco non è stato montato da Argo" ;; esac
+  log "smonto $R_MP"
+  run sync || true
+  if ! run umount "$R_MP" 2> "$REQ_WORK/err"; then
+    warn "umount: $(head -c 300 "$REQ_WORK/err" | tr '\n' ' ')"
+    if grep -qi 'busy' "$REQ_WORK/err" 2>/dev/null; then die "Il disco è in uso: ferma ciò che lo usa (archivio, copia di sicurezza) e riprova"; fi
+    die "Smontaggio non riuscito"
+  fi
+  [ -L "$R_MP" ] || run rmdir "$R_MP" 2>/dev/null || true   # la cartella vuota di Argo non resta in giro
+  log "smontato: puoi scollegare il disco"
+}
+
+handle_request() { # handle_request FILE-JSON  (il file viene letto senza seguire collegamenti e poi cancellato da chi lo chiama)
+  node "$HELPER" plan "$1" > "$REQ_WORK/out" 2> "$REQ_WORK/err" || { rm -f "$1"; die "$(head -c 300 "$REQ_WORK/err" | tr -d '\n')"; }
+  rm -f "$1"
+  R_DEVPATH=""; R_FSTYPE=""; R_TYPE=""; R_OPTIONS=""
+  local k v
+  while IFS='=' read -r k v; do
+    case "$k" in
+      ACTION) R_ACTION="$v" ;; DEVICE) R_DEVICE="$v" ;; DEVPATH) R_DEVPATH="$v" ;; FSTYPE) R_FSTYPE="$v" ;;
+      TYPE) R_TYPE="$v" ;; OPTIONS) R_OPTIONS="$v" ;; MOUNTPOINT) R_MP="$v" ;;
+    esac
+  done < "$REQ_WORK/out"
+  exec 9>"$STATUS_DIR/lock"; flock -w 120 9 || die "Un'altra operazione sui dischi è già in corso"
+  case "$R_ACTION" in
+    mount) do_mount ;;
+    umount) do_umount ;;
+    *) die "azione sconosciuta" ;;
+  esac
+}
+
+# ---------- avvio ----------
+MODE_RUN=show; CLI_ACTION=""; CLI_DEVICE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --request) MODE_RUN=request; shift ;;
+    --probe) MODE_RUN=probe; shift ;;
+    --mount) MODE_RUN=cli; CLI_ACTION=mount; CLI_DEVICE="${2:?manca il disco (es. sdb1)}"; shift 2 ;;
+    --umount) MODE_RUN=cli; CLI_ACTION=umount; CLI_DEVICE="${2:?manca il disco (es. sdb1)}"; shift 2 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    *) die "opzione sconosciuta: $1" ;;
+  esac
+done
+
+[ "$(id -u)" -eq 0 ] || [ -n "${ARGO_TEST:-}" ] || die "va eseguito come root"
+command -v node >/dev/null || die "serve node"
+[ -f "$HELPER" ] || die "manca $HELPER"
+if [ "$MODE_RUN" = probe ]; then
+  in_container && exit 3
+  { [ -n "${ARGO_LSBLK_JSON:-}" ] || command -v lsblk >/dev/null 2>&1; } && command -v mount >/dev/null 2>&1 && command -v umount >/dev/null 2>&1 || exit 3
+  exit 0
+fi
+mkdir -p "$STATUS_DIR"; chmod 755 "$STATUS_DIR"
+
+export ARGO_USB_UID ARGO_USB_GID
+ARGO_USB_UID="${ARGO_USB_UID:-$(id -u "$OWNER" 2>/dev/null || echo 0)}"
+ARGO_USB_GID="${ARGO_USB_GID:-$(id -g "$OWNER" 2>/dev/null || echo 0)}"
+OWNER_UID="$ARGO_USB_UID"; OWNER_GID="$ARGO_USB_GID"
+
+case "$MODE_RUN" in
+  show)
+    node "$HELPER" list
+    ;;
+  request)
+    RECORD=1
+    reqfile="${ARGO_DATA_DIR:-}"
+    if [ -z "$reqfile" ] && [ -f "$ENV_FILE" ]; then reqfile="$(grep -E '^DATA_DIR=' "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)"; fi
+    reqfile="${reqfile:-/var/lib/cam-app}/usb-request"
+    REQFILE="$reqfile"
+    [ -e "$reqfile" ] || [ -L "$reqfile" ] || die "richiesta non trovata"
+    in_container && die "Questa funzione non è attiva su questo sistema"
+    REQ_WORK="$(mktemp -d "${ARGO_TMPDIR:-/run}/argo-usb-req.XXXXXX" 2>/dev/null || mktemp -d)"
+    handle_request "$reqfile"
+    ;;
+  cli)
+    RECORD=1
+    in_container && die "Questa funzione non è attiva su questo sistema"
+    REQ_WORK="$(mktemp -d)"
+    CLI_ACTION="$CLI_ACTION" CLI_DEVICE="$CLI_DEVICE" node -e 'process.stdout.write(JSON.stringify({ action: process.env.CLI_ACTION, device: process.env.CLI_DEVICE }))' > "$REQ_WORK/req"
+    handle_request "$REQ_WORK/req"
+    ;;
+esac

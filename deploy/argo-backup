@@ -1,0 +1,322 @@
+#!/usr/bin/env bash
+# Argo — copia di sicurezza cifrata della configurazione, da tenere su un dispositivo esterno (chiavetta USB, NAS).
+#
+#   argo-backup --setup --dest /mnt/backup      prima configurazione: salva le scelte, crea la password di cifratura
+#                                               (mostrata UNA volta: conservala altrove) e attiva la copia giornaliera
+#   argo-backup                                 esegue una copia con le scelte salvate (è ciò che fa il timer)
+#   argo-backup --dest DIR [opzioni]            copia singola, senza salvare nulla
+#
+# Cosa contiene: telecamere e relative credenziali (cameras.json), impostazioni, database (utenti, eventi, soggetti),
+# account e sessioni Eufy, Home Assistant, archivio di rete, volti riconosciuti, la chiave in /etc/cam-app.env
+# (CAMAPP_SECRET_KEY) e i certificati in /etc/cam-app. Non contiene: modelli (si riscaricano), ultime immagini, cache
+# dell'archivio e — salvo --with-events — i filmati e le istantanee degli eventi (possono pesare molto).
+# Contiene segreti: il file è sempre cifrato (AES-256, PBKDF2) e non si crea senza password.
+#
+#   opzioni:  --dest DIR              cartella di destinazione (supporto esterno già montato)
+#             --passphrase-file F     file con la password di cifratura (predefinito: /etc/argo-backup.pass)
+#             --keep N                quante copie tenere nella destinazione (predefinito 7)
+#             --with-events           includi anche filmati e istantanee degli eventi
+#             --require-mount         rifiuta se DIR non è un punto di mount (evita di riempire il disco di sistema
+#                                     quando la chiavetta o il NAS non sono collegati)
+#             --setup                 salva le scelte in /etc/argo-backup.conf e attiva il timer giornaliero
+#             --request               (uso interno) esegue la richiesta scritta dall'app nelle Impostazioni
+#
+# Ripristino: argo-restore (stessa cartella).
+set -euo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+export LC_ALL=C.UTF-8 LANG=C.UTF-8
+umask 077
+
+# Percorsi: modificabili con variabili d'ambiente solo per i test.
+ENV_FILE="${ARGO_ENV_FILE:-/etc/cam-app.env}"
+CONF_DIR="${ARGO_CONF_DIR:-/etc/cam-app}"
+CONF_FILE="${ARGO_BACKUP_CONF:-/etc/argo-backup.conf}"
+APP_DIR="${APP_DIR:-/opt/cam-app}"
+HELPER="${ARGO_HELPER:-$APP_DIR/deploy/argo-backup-helper.mjs}"
+RESTORE_BIN="${ARGO_RESTORE_BIN:-$(dirname "$(readlink -f "$0")")/argo-restore}"
+# Cartella (di root, leggibile da tutti) con l'esito che l'app mostra: non sta nei dati perché quella cartella è
+# dell'utente dell'app, e root non deve scrivere in posti che l'app può manipolare.
+STATUS_DIR="${ARGO_STATUS_DIR:-/var/lib/argo-backup}"
+TIMER_DROPIN="${ARGO_TIMER_DROPIN:-/etc/systemd/system/argo-backup.timer.d/schedule.conf}"
+DEFAULT_PASS="${ARGO_BACKUP_PASS:-/etc/argo-backup.pass}"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
+ERRMSG=""
+die() { ERRMSG="$*"; printf '\033[1;31mErrore:\033[0m %s\n' "$*" >&2; exit 1; }
+
+DEST=""; PASSFILE=""; KEEP=""; WITH_EVENTS=""; REQUIRE_MOUNT=""; SETUP=0; REQUEST=0
+SCHED_MODE=""; SCHED_TIME=""; SCHED_DAY=""
+
+# Il file delle scelte è fatto di righe CHIAVE=valore e si legge senza eseguirlo.
+if [ -f "$CONF_FILE" ]; then
+  while IFS='=' read -r k v; do
+    case "$k" in
+      DEST) DEST="$v" ;; PASSPHRASE_FILE) PASSFILE="$v" ;; KEEP) KEEP="$v" ;;
+      WITH_EVENTS) WITH_EVENTS="$v" ;; REQUIRE_MOUNT) REQUIRE_MOUNT="$v" ;;
+      SCHED_MODE) SCHED_MODE="$v" ;; SCHED_TIME) SCHED_TIME="$v" ;; SCHED_DAY) SCHED_DAY="$v" ;;
+    esac
+  done < <(grep -E '^[A-Z_]+=' "$CONF_FILE" || true)
+fi
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dest) DEST="${2:?manca la cartella}"; shift 2 ;;
+    --passphrase-file) PASSFILE="${2:?manca il file}"; shift 2 ;;
+    --keep) KEEP="${2:?manca il numero}"; shift 2 ;;
+    --with-events) WITH_EVENTS=1; shift ;;
+    --require-mount) REQUIRE_MOUNT=1; shift ;;
+    --setup) SETUP=1; shift ;;
+    --request) REQUEST=1; shift ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    *) die "opzione sconosciuta: $1" ;;
+  esac
+done
+PASSFILE="${PASSFILE:-$DEFAULT_PASS}"
+KEEP="${KEEP:-7}"
+WITH_EVENTS="${WITH_EVENTS:-0}"
+REQUIRE_MOUNT="${REQUIRE_MOUNT:-0}"
+
+[ "$(id -u)" -eq 0 ] || [ -n "${ARGO_TEST:-}" ] || die "va eseguito come root"
+command -v openssl >/dev/null || die "serve openssl"
+command -v node >/dev/null || die "serve node (per copiare il database in modo coerente)"
+case "$KEEP" in ''|*[!0-9]*) die "--keep vuole un numero" ;; esac
+[ "$KEEP" -ge 1 ] || die "--keep deve essere almeno 1"
+# Cartella dei dati: da /etc/cam-app.env (DATA_DIR), altrimenti quella predefinita.
+DATA_DIR="${ARGO_DATA_DIR:-}"
+if [ -z "$DATA_DIR" ] && [ -f "$ENV_FILE" ]; then
+  DATA_DIR="$(grep -E '^DATA_DIR=' "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)"
+fi
+DATA_DIR="${DATA_DIR:-/var/lib/cam-app}"
+[ -d "$DATA_DIR" ] || die "cartella dei dati non trovata: $DATA_DIR"
+
+# L'app (senza privilegi) fa le sue richieste creando $DATA_DIR/backup-request (JSON); l'unità argo-backup.path avvia
+# "argo-backup --request", che le convalida (argo-backup-helper.mjs) prima di fare qualsiasi cosa. L'esito va in
+# $STATUS_DIR/backup-status.json.
+KIND=backup
+RESULT_FILE=""; RESULT_SIZE=0
+REQ_WORK=""
+write_status() { # $1 = codice di uscita
+  [ -f "$HELPER" ] || return 0
+  mkdir -p "$STATUS_DIR" 2>/dev/null && chmod 755 "$STATUS_DIR" 2>/dev/null || true
+  local pass_set=0; [ -s "$PASSFILE" ] && pass_set=1
+  ST_FILE="$STATUS_DIR/backup-status.json" ST_KIND="$KIND" ST_OK="$([ "$1" -eq 0 ] && echo 1 || echo 0)" \
+    ST_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" ST_RESULT_FILE="$RESULT_FILE" ST_RESULT_SIZE="$RESULT_SIZE" ST_ERROR="${ERRMSG:-}" \
+    ST_DEST="$DEST" ST_KEEP="${KEEP:-7}" ST_WITH_EVENTS="${WITH_EVENTS:-0}" ST_REQUIRE_MOUNT="${REQUIRE_MOUNT:-0}" \
+    ST_SCHED_MODE="$SCHED_MODE" ST_SCHED_TIME="$SCHED_TIME" ST_SCHED_DAY="$SCHED_DAY" ST_PASS_SET="$pass_set" \
+    node "$HELPER" status 2>/dev/null || return 0
+  chmod 644 "$STATUS_DIR/backup-status.json" 2>/dev/null || true
+}
+
+STAGE=""; OUTTMP=""
+cleanup() {
+  local code=$?
+  [ -z "$STAGE" ] || rm -rf "$STAGE"
+  [ -z "$OUTTMP" ] || rm -f "$OUTTMP"
+  [ -z "$REQ_WORK" ] || rm -rf "$REQ_WORK"
+  write_status "$code"
+}
+trap cleanup EXIT
+
+# ---------- richiesta dell'app ----------
+is_external() { # la destinazione deve stare su un supporto diverso dal disco di sistema
+  local t
+  if command -v findmnt >/dev/null; then
+    t="$(findmnt -n -o TARGET -T "$1" 2>/dev/null || true)"
+    [ -n "$t" ] && [ "$t" != "${ARGO_ROOT_MOUNT:-/}" ]
+  else
+    mountpoint -q "$1"
+  fi
+}
+
+apply_schedule() {
+  local svc=1
+  if [ -n "${ARGO_NO_SERVICE:-}" ] || ! command -v systemctl >/dev/null; then svc=0; fi
+  if [ "$SCHED_MODE" = off ]; then
+    [ "$svc" -eq 0 ] || systemctl disable --now argo-backup.timer >/dev/null 2>&1 || true
+    return 0
+  fi
+  local cal="*-*-* $SCHED_TIME:00"
+  [ "$SCHED_MODE" != weekly ] || cal="$SCHED_DAY *-*-* $SCHED_TIME:00"
+  mkdir -p "$(dirname "$TIMER_DROPIN")"
+  printf '[Timer]\nOnCalendar=\nOnCalendar=%s\n' "$cal" > "$TIMER_DROPIN"
+  if [ "$svc" -eq 1 ]; then
+    systemctl daemon-reload
+    systemctl enable --now argo-backup.timer >/dev/null 2>&1 || warn "timer non attivato"
+    systemctl restart argo-backup.timer >/dev/null 2>&1 || true
+  fi
+}
+
+write_conf() {
+  {
+    echo "DEST=$DEST"
+    echo "PASSPHRASE_FILE=$PASSFILE"
+    echo "KEEP=$KEEP"
+    echo "WITH_EVENTS=$WITH_EVENTS"
+    echo "REQUIRE_MOUNT=$REQUIRE_MOUNT"
+    echo "SCHED_MODE=${SCHED_MODE:-daily}"
+    echo "SCHED_TIME=${SCHED_TIME:-03:30}"
+    echo "SCHED_DAY=${SCHED_DAY:-Mon}"
+  } > "$CONF_FILE"
+  chmod 600 "$CONF_FILE"
+}
+
+if [ "$REQUEST" -eq 1 ]; then
+  REQ_WORK="$(mktemp -d "${ARGO_TMPDIR:-/run}/argo-backup-req.XXXXXX" 2>/dev/null || mktemp -d)"
+  reqfile="$DATA_DIR/backup-request"
+  [ -f "$reqfile" ] && [ ! -L "$reqfile" ] || die "richiesta non trovata"
+  cp "$reqfile" "$REQ_WORK/req" || die "richiesta illeggibile"
+  rm -f "$reqfile"   # consumata subito: contiene (forse) una password
+  node "$HELPER" request "$REQ_WORK/req" "$REQ_WORK" > "$REQ_WORK/out" 2> "$REQ_WORK/err" || die "$(head -c 200 "$REQ_WORK/err")"
+  rm -f "$REQ_WORK/req"
+  R_ACTION=""; R_FILE=""; R_DEST=""; R_KEEP=""; R_EV=""; R_MODE=""; R_TIME=""; R_DAY=""
+  while IFS='=' read -r k v; do
+    case "$k" in
+      ACTION) R_ACTION="$v" ;; FILE) R_FILE="$v" ;; DEST) R_DEST="$v" ;; KEEP) R_KEEP="$v" ;; WITH_EVENTS) R_EV="$v" ;;
+      SCHED_MODE) R_MODE="$v" ;; SCHED_TIME) R_TIME="$v" ;; SCHED_DAY) R_DAY="$v" ;;
+    esac
+  done < "$REQ_WORK/out"
+
+  case "$R_ACTION" in
+    run) ;;   # si prosegue con una copia normale
+    config)
+      KIND=config
+      # La destinazione si risolve (collegamenti simbolici compresi) e deve restare in /mnt, /media o /srv.
+      real="$(realpath -e -- "$R_DEST" 2>/dev/null || true)"
+      case "$real" in
+        /mnt/?*|/media/?*|/srv/?*) ;;
+        *) { [ "${ARGO_TEST:-}" = 1 ] && [ -n "${ARGO_TEST_ROOT:-}" ] && [[ "$real" == "$ARGO_TEST_ROOT"/?* ]]; } || die "la destinazione deve essere una cartella esistente in /mnt, /media o /srv" ;;
+      esac
+      [ -d "$real" ] && [ -w "$real" ] || die "destinazione non scrivibile: $real"
+      is_external "$real" || die "$real è sul disco di sistema: il supporto esterno non è collegato?"
+      if [ ! -s "$PASSFILE" ]; then
+        [ -s "$REQ_WORK/pass" ] || die "serve una password di cifratura (la prima volta)"
+        install -m 600 "$REQ_WORK/pass" "$PASSFILE"
+      fi
+      DEST="$real"; KEEP="$R_KEEP"; WITH_EVENTS="$R_EV"; REQUIRE_MOUNT=1
+      SCHED_MODE="$R_MODE"; SCHED_TIME="${R_TIME:-03:30}"; SCHED_DAY="${R_DAY:-Mon}"
+      write_conf
+      apply_schedule
+      log "Scelte salvate"
+      exit 0
+      ;;
+    restore)
+      KIND=restore
+      [ -n "$DEST" ] || die "nessuna destinazione configurata"
+      [ -f "$DEST/$R_FILE" ] || die "copia non trovata nella destinazione: $R_FILE"
+      [ -s "$REQ_WORK/pass" ] || die "serve la password di cifratura"
+      mkdir -p "$STATUS_DIR"
+      ARGO_RESTORE_STATUS=1 ARGO_STATUS_DIR="$STATUS_DIR" bash "$RESTORE_BIN" --yes --passphrase-file "$REQ_WORK/pass" "$DEST/$R_FILE"
+      exit 0
+      ;;
+  esac
+fi
+
+[ -n "$DEST" ] || die "indica la destinazione con --dest DIR (o esegui prima --setup --dest DIR)"
+case "$DEST" in /*) ;; *) die "la destinazione deve essere un percorso assoluto" ;; esac
+
+
+# ---------- password di cifratura ----------
+if [ "$SETUP" -eq 1 ] && [ ! -s "$PASSFILE" ]; then
+  openssl rand -base64 24 > "$PASSFILE"
+  chmod 600 "$PASSFILE"
+  echo
+  echo "=============================================================================="
+  echo " Password di cifratura delle copie (mostrata solo ora):"
+  echo
+  echo "   $(cat "$PASSFILE")"
+  echo
+  echo " Scrivila in un posto sicuro FUORI da questo computer (gestore di password,"
+  echo " foglio in cassaforte). Se il computer si guasta e non ce l'hai, le copie non"
+  echo " si possono aprire. Non è salvata nelle copie."
+  echo "=============================================================================="
+  echo
+fi
+[ -s "$PASSFILE" ] || die "password di cifratura mancante ($PASSFILE): esegui prima  argo-backup --setup --dest DIR"
+
+# ---------- destinazione ----------
+if [ "$REQUIRE_MOUNT" = 1 ] && ! is_external "$DEST"; then
+  die "$DEST non è su un supporto esterno (punto di mount): il supporto non è collegato? La copia non viene scritta sul disco di sistema"
+fi
+mkdir -p "$DEST" 2>/dev/null || true
+[ -d "$DEST" ] || die "destinazione non disponibile: $DEST (supporto non collegato?)"
+[ -w "$DEST" ] || die "destinazione non scrivibile: $DEST"
+
+if [ "$SETUP" -eq 1 ]; then
+  SCHED_MODE="${SCHED_MODE:-daily}"; SCHED_TIME="${SCHED_TIME:-03:30}"; SCHED_DAY="${SCHED_DAY:-Mon}"
+  write_conf
+  log "Scelte salvate in $CONF_FILE"
+  if [ -z "${ARGO_NO_SERVICE:-}" ] && command -v systemctl >/dev/null && [ -f /etc/systemd/system/argo-backup.timer ]; then
+    apply_schedule && log "Copia programmata ($SCHED_MODE $SCHED_TIME)"
+  fi
+fi
+
+# ---------- preparazione (nella destinazione stessa, per non riempire il disco di sistema) ----------
+STAGE="$(mktemp -d "$DEST/.argo-backup.XXXXXX")"
+
+
+mkdir -p "$STAGE/data" "$STAGE/etc"
+log "Copio i dati di $DATA_DIR"
+# Esclusi: modelli, ultime immagini, cache dell'archivio, richieste temporanee, password iniziale dell'amministratore
+# (non va mai in una copia), database (si copia a parte, in modo coerente).
+excl=(--exclude=./models --exclude=./lastframe --exclude=./archive-cache --exclude=./reboot-request
+      --exclude=./first-run-admin.txt --exclude=./backup-request --exclude=./cam-app.db --exclude=./cam-app.db-wal --exclude=./cam-app.db-shm
+      --exclude='*.tmp')
+[ "$WITH_EVENTS" = 1 ] || excl+=(--exclude=./events)
+tar -C "$DATA_DIR" -cf - "${excl[@]}" . | tar -C "$STAGE/data" -xf - --no-same-owner
+if [ "$WITH_EVENTS" != 1 ] && [ -d "$DATA_DIR/events/faces" ]; then
+  mkdir -p "$STAGE/data/events"
+  tar -C "$DATA_DIR/events" -cf - ./faces | tar -C "$STAGE/data/events" -xf - --no-same-owner
+fi
+
+if [ -f "$DATA_DIR/cam-app.db" ]; then
+  log "Copio il database (istantanea coerente)"
+  node --disable-warning=ExperimentalWarning -e '
+    const { DatabaseSync } = require("node:sqlite");
+    const db = new DatabaseSync(process.argv[1], { readOnly: true });
+    db.exec("VACUUM INTO " + "\x27" + process.argv[2].replace(/\x27/g, "\x27\x27") + "\x27");
+    db.close();
+  ' "$DATA_DIR/cam-app.db" "$STAGE/data/cam-app.db" || die "copia del database non riuscita"
+else
+  warn "nessun database in $DATA_DIR (installazione senza eventi?)"
+fi
+
+# Configurazione fuori dai dati: chiave dei segreti e certificati (senza questi, i dati cifrati non si aprono e i
+# telefoni dovrebbero reinstallare l'autorità locale).
+if [ -f "$ENV_FILE" ]; then cp "$ENV_FILE" "$STAGE/etc/cam-app.env"; else warn "$ENV_FILE non trovato: la chiave dei segreti NON è nella copia"; fi
+if [ -d "$CONF_DIR" ]; then mkdir -p "$STAGE/etc/cam-app" && cp -a "$CONF_DIR"/. "$STAGE/etc/cam-app/"; fi
+
+VERSION="$(node -p "require('$APP_DIR/package.json').version" 2>/dev/null || echo '?')"
+{
+  echo "format=argo-backup-1"
+  echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "host=$(hostname)"
+  echo "argo_version=$VERSION"
+  echo "with_events=$WITH_EVENTS"
+  echo "data_dir=$DATA_DIR"
+} > "$STAGE/MANIFEST"
+
+# ---------- archivio cifrato ----------
+NAME="argo-backup-$(hostname | tr -c 'A-Za-z0-9.\n-' '_')-$(date +%Y%m%d-%H%M%S).tar.gz.enc"
+OUTTMP="$DEST/.$NAME.part"
+log "Cifro e scrivo $NAME"
+tar -C "$STAGE" -czf - . \
+  | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$PASSFILE" -out "$OUTTMP"
+mv "$OUTTMP" "$DEST/$NAME"; OUTTMP=""
+(cd "$DEST" && sha256sum "$NAME" > "$NAME.sha256")
+sync
+
+# ---------- rotazione ----------
+n=0
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  n=$((n + 1))
+  if [ "$n" -gt "$KEEP" ]; then
+    (cd "$DEST" && rm -f -- "$f" "$f.sha256")
+    log "Tolta la copia più vecchia: $f"
+  fi
+done < <(cd "$DEST" && ls -1 argo-backup-*.tar.gz.enc 2>/dev/null | sort -r)
+
+RESULT_FILE="$NAME"; RESULT_SIZE="$(stat -c %s "$DEST/$NAME" 2>/dev/null || echo 0)"
+size="$(du -h "$DEST/$NAME" | cut -f1)"
+log "Copia completata: $DEST/$NAME ($size)"

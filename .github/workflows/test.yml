@@ -1,0 +1,21 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # npm test comprende anche tools/check-errors.mjs (traduzioni dei messaggi d'errore)
+      - run: npm test
+      # Strumento di accesso Eufy: il lockfile deve installarsi così com'è, senza script dei pacchetti
+      - run: npm --prefix tools/eufy-login ci --omit=dev --ignore-scripts --no-audit --no-fund
+      # Vulnerabilità note gravi nelle dipendenze (l'app e lo strumento Eufy)
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm --prefix tools/eufy-login audit --omit=dev --audit-level=high
