@@ -4,7 +4,7 @@ import './i18n-journal.js';
 import { t, has, fmtDate } from './i18n.js';
 import { $, api, el, camById, pref, isAdmin } from './state.js';
 import { svgIcon } from './icons.js';
-import { openEventById } from './events.js';
+import { openEventById, chipText } from './events.js';
 
 const PAGE = 60;
 const KIND_ICON = { person: 'walk', face: 'account', vehicle: 'car', pet: 'paw', package: 'package-variant-closed', motion: 'run', visitor: 'bell-ring', fire: 'fire', flood: 'water' };
@@ -17,6 +17,8 @@ let items = [];
 let more = true;
 let loading = false;
 let timer = null;
+let query = ''; // ricerca attiva (frase libera); vuota = elenco normale
+let interpreted = [];
 let filters = { events: true, motion: true, alerts: true };
 try { Object.assign(filters, JSON.parse(pref.get('journalFilters') || '{}')); } catch { /* preferenza illeggibile */ }
 
@@ -55,7 +57,7 @@ export function lineText(it) {
 
 const level = (it) => (it.t === 'alert' ? it.level : it.kind === 'fire' || it.kind === 'flood' ? 'crit' : 'event');
 const isMotion = (it) => it.t === 'event' && it.kind === 'motion';
-const visible = (it) => (it.t === 'alert' ? filters.alerts : isMotion(it) ? filters.motion : filters.events);
+const visible = (it) => query ? true : (it.t === 'alert' ? filters.alerts : isMotion(it) ? filters.motion : filters.events);
 
 function row(it) {
   const lvl = level(it);
@@ -78,7 +80,7 @@ const isOpen = () => !box.classList.contains('closed');
 
 function paintBadge() {
   const since = seenAt();
-  const fresh = items.filter((i) => i.ts > since && !isMotion(i) && visible(i));
+  const fresh = query ? [] : items.filter((i) => i.ts > since && !isMotion(i) && visible(i));
   const n = fresh.length;
   const badge = $('#j-badge');
   badge.textContent = n > 99 ? '99+' : String(n);
@@ -91,7 +93,7 @@ function render() {
   const list = $('#j-list');
   const shown = items.filter(visible);
   list.replaceChildren();
-  if (!shown.length) list.append(el('p', { class: 'j-empty' }, t('j.empty')));
+  if (!shown.length) list.append(el('p', { class: 'j-empty' }, query ? t(interpreted.length ? 'j.search.nothing' : 'j.search.none') : t('j.empty')));
   let day = null;
   for (const it of shown) {
     const k = dayKey(it.ts);
@@ -105,6 +107,7 @@ function render() {
 function renderFilters() {
   const bar = $('#j-filters');
   bar.replaceChildren(...['events', 'motion', 'alerts'].map((k) => {
+    if (query) return '';
     if (k === 'alerts' && !items.some((i) => i.t === 'alert') && !isAdmin()) return '';
     return el('button', { type: 'button', class: `chip${filters[k] ? ' on' : ''}`, ariaPressed: String(filters[k]), onclick: () => {
       filters[k] = !filters[k];
@@ -120,8 +123,15 @@ async function load(older = false) {
   loading = true;
   try {
     const before = older && items.length ? items[items.length - 1].ts : null;
-    const r = await api('GET', `/api/journal?limit=${PAGE}${before ? `&before=${before}` : ''}`);
-    if (older) {
+    const asked = query;
+    const r = await api('GET', `/api/journal?limit=${PAGE}${before ? `&before=${before}` : ''}${asked ? `&q=${encodeURIComponent(asked)}` : ''}`);
+    if (asked !== query) return; // nel frattempo la ricerca è cambiata
+    interpreted = r.interpreted || [];
+    $('#j-chips').replaceChildren(...(asked && interpreted.length ? [el('span', { class: 'note' }, t('j.search.understood')), ...interpreted.map((c) => el('span', { class: 'chip' }, chipText(c)))] : []));
+    if (asked) { // con una ricerca si mostra tutto ciò che corrisponde, senza i filtri di visibilità né il "non letto"
+      items = older ? items.concat(r.items) : r.items;
+      more = r.items.length >= PAGE;
+    } else if (older) {
       const have = new Set(items.map((i) => `${i.t}${i.id}`));
       items = items.concat(r.items.filter((i) => !have.has(`${i.t}${i.id}`)));
       more = r.items.length >= PAGE;
@@ -164,6 +174,13 @@ export function initJournal() {
   tab.addEventListener('click', () => setOpen(true));
   $('#j-close').addEventListener('click', () => setOpen(false));
   $('#j-close').title = t('j.close');
+  const qInput = $('#j-q');
+  qInput.placeholder = t('j.search');
+  qInput.setAttribute('aria-label', t('j.search.label'));
+  let qTimer = null;
+  const runQuery = () => { clearTimeout(qTimer); loading = false; query = qInput.value.trim(); items = []; more = true; load(); };
+  qInput.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(runQuery, 350); });
+  $('#j-search').addEventListener('submit', (e) => { e.preventDefault(); runQuery(); });
   $('#j-title').textContent = t('j.title');
   box.hidden = false;
   if (!pref.get('journalSeen')) pref.set('journalSeen', String(Date.now())); // la prima volta non ci sono "non letti" arretrati
@@ -171,7 +188,7 @@ export function initJournal() {
   window.addEventListener('resize', place);
   if (window.ResizeObserver) new ResizeObserver(place).observe($('header'));
   document.addEventListener('journal-nudge', () => { nudge(); });
-  document.addEventListener('langchange', () => { tab.replaceChildren(el('span', { class: 'j-tab-text' }, t('j.title')), el('b', { id: 'j-badge', hidden: true })); tab.title = t('j.open'); $('#j-title').textContent = t('j.title'); renderFilters(); render(); });
+  document.addEventListener('langchange', () => { $('#j-q').placeholder = t('j.search'); tab.replaceChildren(el('span', { class: 'j-tab-text' }, t('j.title')), el('b', { id: 'j-badge', hidden: true })); tab.title = t('j.open'); $('#j-title').textContent = t('j.title'); renderFilters(); render(); });
   // Aperto o chiuso come l'ultima volta; sugli schermi stretti si parte chiuso per non coprire le telecamere.
   const narrow = matchMedia('(max-width: 700px)').matches;
   setOpen(pref.get('journalOpen') === '1' && !narrow);
