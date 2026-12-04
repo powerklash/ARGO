@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Added
+- Smart search in the activity log: a search box at the top of the banner that understands a free phrase, entirely locally (no language model, no external service), in Italian, English, French, German and Spanish. It recognises cameras by name ("gate"), event kinds and subjects (person, vehicle and its type or colour, pet, package, doorbell, fire, flood), recognised people by name (administrator only), plates, system alerts ("alerts", "battery", "offline", "disk space", "backup", "certificate", "errors"), and time references ("yesterday", "last 3 days", "15/01/2025", "after 18", "between 8 and 12", "evening"). Examples: "gate person yesterday", "white car after 18", "battery". The recognised criteria are shown as chips under the box; a phrase with nothing recognisable says so instead of listing everything. `GET /api/journal?q=...` applies the same visibility rules as the plain log.
+
 ## 2026.12.1 — 2026-12-04
 
 ### Security

@@ -10,6 +10,7 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'argo-test-'));
 const db = await import('../lib/db.js');
 const alerts = await import('../lib/alerts.js');
 const { bus } = await import('../lib/events.js');
+const search = await import('../lib/search.js');
 const { updateSettings, getSettings } = await import('../lib/settings.js');
 
 const DAY = 86400_000;
@@ -256,6 +257,48 @@ test('Registro: eventi e allarmi insieme; chi non è amministratore non vede gli
   assert.ok(user.some((i) => i.t === 'alert' && i.camId === 'cam_reo'));
   assert.deepEqual(db.journal({ camIds: [], system: false }), []);
   assert.equal(db.journal({ camIds: null, system: true, before: clock + 2, limit: 50 }).every((i) => i.ts < clock + 2), true, 'pagina successiva');
+});
+
+test('Registro: ricerca smart su eventi e allarmi', () => {
+  fresh();
+  const dayStartMs = new Date(2026, 11, 10).getTime(); // giorno a sé: le righe delle altre prove restano indietro
+  const at = (h) => dayStartMs + h * 3600_000;
+  db.insertAlert({ ts: at(9), key: 'b1', type: 'battery-low', level: 'warn', camId: 'cam_bat', camName: 'Ingresso', meta: { percent: 10 } });
+  db.insertAlert({ ts: at(10), key: 'o1', type: 'cam-offline', level: 'warn', camId: 'cam_reo', camName: 'Giardino' });
+  db.insertAlert({ ts: at(11), key: 'd1', type: 'disk-host', level: 'warn', meta: { free: 1 } });
+  const early = db.insertEvent({ ts: at(8), camId: 'cam_reo', camName: 'Giardino', kind: 'person' });
+  const late = db.insertEvent({ ts: at(19), camId: 'cam_reo', camName: 'Giardino', kind: 'person' });
+  const car = db.insertEvent({ ts: at(20), camId: 'cam_rtsp', camName: 'Garage', kind: 'vehicle' });
+  const run = (text, extra = {}) => {
+    const parsed = search.parse(text, { cameras: cams, usePersons: false, alerts: true });
+    return { parsed, rows: db.journal({ camIds: null, system: true, limit: 50, search: parsed.filter, ...extra }).filter((i) => i.ts >= dayStartMs) };
+  };
+  // telecamera + tipo + ora: solo gli eventi di persona del giardino dopo le 18
+  const a = run('giardino persona dopo le 18');
+  assert.deepEqual(a.rows.map((i) => i.id), [late]);
+  // una parola da allarme cerca solo tra gli allarmi
+  const b = run('batteria');
+  assert.deepEqual(b.rows.map((i) => `${i.t}:${i.type}`), ['alert:battery-low']);
+  assert.ok(b.parsed.summary.some((c) => c.k === 'alert' && c.v === 'battery-low'));
+  // "allarmi" da solo: tutti gli allarmi, nessun evento
+  const c = run('allarmi');
+  assert.equal(c.rows.length, 3);
+  assert.ok(c.rows.every((i) => i.t === 'alert'));
+  // una telecamera da sola: i suoi eventi e i suoi allarmi, non quelli del server
+  const d = run('giardino');
+  assert.ok(d.rows.some((i) => i.t === 'alert' && i.type === 'cam-offline'));
+  assert.ok(d.rows.some((i) => i.id === early) && !d.rows.some((i) => i.id === car || i.type === 'disk-host'));
+  // un veicolo non porta con sé gli allarmi
+  const e = run('veicolo');
+  assert.deepEqual(e.rows.map((i) => i.id), [car]);
+  // "allarme incendio" qualifica gli eventi
+  assert.ok(!run('allarme incendio').parsed.filter.alertTypes);
+  // frase senza nulla di riconosciuto
+  assert.equal(run('xyzzy').parsed.summary.length, 0);
+  // un utente limitato non esce dalle sue telecamere
+  const user = search.parse('allarmi', { cameras: [cams[0]], usePersons: false, alerts: true });
+  const rows = db.journal({ camIds: ['cam_reo'], system: false, limit: 50, search: user.filter }).filter((i) => i.ts >= dayStartMs);
+  assert.ok(rows.every((i) => i.camId === 'cam_reo'));
 });
 
 test('impostazioni degli allarmi: valori fuori scala e tipi sconosciuti vengono corretti', () => {
