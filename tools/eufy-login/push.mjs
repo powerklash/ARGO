@@ -69,7 +69,7 @@ async function run() {
     const r = await api.request({ method: 'GET', endpoint: m.pic_url, responseType: 'buffer' }, true);
     if (r.status !== 200) throw new Error('HTTP ' + r.status);
     const img = decodeImage(did, Buffer.from(r.data));
-    if (!(img.length > 500 && img[0] === 0xff && img[1] === 0xd8)) throw new Error('formato inatteso (' + img.length + ' byte, inizio ' + img.subarray(0, 4).toString('hex') + ')');
+    if (!(img.length > 500 && img[0] === 0xff && img[1] === 0xd8)) throw new Error('formato inatteso (' + img.length + ' byte, inizio ' + img.subarray(0, 24).toString('hex') + ')');
     return img.toString('base64');
   };
 
@@ -77,8 +77,11 @@ async function run() {
     save();
     let pic = null, picErr = '';
     if (m.pic_url) { try { pic = await fetchPic(m); } catch (e) { picErr = e.message; } }
+    // Diagnostica per il download del filmato dalla telecamera: solo la forma dei dati (cifre e lettere sostituite), mai i valori.
+    const shape = (v) => (typeof v === 'string' ? v.replace(/[0-9]/g, '#').replace(/[A-Za-z]/g, 'a').slice(0, 80) : v);
+    const diag = { keys: Object.keys(m).sort(), filePath: shape(m.file_path), cipher: m.cipher, storageType: m.storage_type, tfcard: m.tfcard_status, channel: m.channel, batteryPowered: m.battery_powered };
     out({
-      t: 'msg', name: m.name, title: m.title, content: m.content, type: m.type, eventType: m.event_type, msgType: m.msg_type,
+      t: 'msg', diag, name: m.name, title: m.title, content: m.content, type: m.type, eventType: m.event_type, msgType: m.msg_type,
       deviceSn: m.device_sn, stationSn: m.station_sn, eventTime: m.event_time, hasPic: !!m.pic_url, pic, picErr, pushCount: m.push_count, id: m.unique_id,
       session: m.event_session, filePath: m.file_path,
     });

@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Changed
+- Eufy push notifications: the log now records the shape of the data that could allow downloading the clip from a battery camera (field names, file path pattern with digits and letters masked, cipher id, storage type), and the first 24 bytes of a thumbnail that cannot be decoded (new `v8_eufysecurity:` format). No values or secrets are logged.
+
 ## 2026.12.1 — 2026-12-04
 
 ### Security
