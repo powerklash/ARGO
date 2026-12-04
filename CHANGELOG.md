@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
+
+## 2026.12.1 — 2026-12-04
 
 ### Security
 - The secret key (`CAMAPP_SECRET_KEY`) and the first-start admin password are no longer passed to go2rtc, ffmpeg, ffprobe and smbclient (a test checks every start of those programs).
