@@ -12,8 +12,9 @@ import { initTimeline } from './timeline.js';
 import { svgIcon } from './icons.js';
 import { openPanel, closePanel, panelCam } from './panel.js';
 import { initSettings } from './settings.js';
-import { initEvents, openEventsFor } from './events.js';
-import { initJournal } from './journal.js';
+import { initEvents, openEventsFor, openEventById } from './events.js';
+import { initJournal, openJournal } from './journal.js';
+import { pushLogout } from './push.js';
 import { mountHa, fillHaRows, readHaRows } from './ha.js';
 
 // Icone occhio: aperto = privacy spenta, barrato = privacy attiva.
@@ -1060,6 +1061,7 @@ function setupUserMenu() {
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) close(); });
   $('#um-password').addEventListener('click', () => { close(); openPasswordDialog(); });
   $('#um-logout').addEventListener('click', async () => {
+    await pushLogout(); // questo browser non riceve più le notifiche di questo utente
     try { await api('POST', '/api/auth/logout'); } catch { /* si esce comunque */ }
     location.href = '/login.html';
   });
@@ -1074,6 +1076,14 @@ function updateEmptyText() {
   const set = () => { text.textContent = t('empty.user'); };
   set();
   document.addEventListener('langchange', set);
+}
+
+/** ?event=ID apre l'evento, ?journal=1 il Registro: i collegamenti delle notifiche. */
+function openFromLink(search) {
+  const q = new URLSearchParams(search);
+  const id = Number(q.get('event'));
+  if (Number.isInteger(id) && id > 0) openEventById(id);
+  else if (q.has('journal')) openJournal();
 }
 
 // ---------- avvio ----------
@@ -1091,6 +1101,9 @@ await reload();
 initSettings(app);
 initEvents(app);
 initJournal();
+openFromLink(location.search); // aperto dal tocco su una notifica (Argo era chiuso)
+if (location.search) history.replaceState(null, '', location.pathname);
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open' && typeof e.data.url === 'string') openFromLink(new URL(e.data.url, location.origin).search); }); // Argo era già aperto
   initDonate();
   initUsage();
   initTimeline();
