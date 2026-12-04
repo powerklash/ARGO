@@ -1,0 +1,10 @@
+# Pulsante "Sponsor" della repository (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository)
+# GitHub Sponsors funziona solo se attivato su https://github.com/sponsors/powerklash (se non lo usi, togli la riga "github").
+github: [powerklash]
+buy_me_a_coffee: powerklash
+# Altre piattaforme: togli il commento e metti il tuo nome utente.
+ko_fi: powerklash
+# patreon: nomeutente
+# liberapay: nomeutente
+# open_collective: nomeutente
+# custom: ["https://esempio.it/dona"]

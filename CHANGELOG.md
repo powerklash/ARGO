@@ -1,0 +1,105 @@
+# Changelog
+
+## Unreleased
+
+### Security
+- The secret key (`CAMAPP_SECRET_KEY`) and the first-start admin password are no longer passed to go2rtc, ffmpeg, ffprobe and smbclient (a test checks every start of those programs).
+- `/etc/cam-app.env` is now `root:root 600` (installer, `--update` and restore): systemd passes it to the service, which does not need to open it, so programs started by the service cannot read the secret key from the file.
+- Hardening drop-in for `cam-app.service` (no core dumps, `ProtectProc=invisible` so the service cannot see other users' processes, read-only `/usr` and `/etc`, no kernel/cgroup tuning, no setuid, `LockPersonality`). If the system cannot apply it and the service fails to start, `install.sh` removes it and restarts the service without it, with a warning.
+
+### Added
+- Settings → Network archive: with a folder destination it shows the archive disk's free and total space (and the days left at the current pace), warns when the folder is on the same disk as Argo's data, and lists the disks the CT sees mounted (for example a USB disk attached from Proxmox) to pick from instead of typing the path. SMB and WebDAV do not report free space. Sizes above 1 TB are shown in TB.
+- USB drives from Settings (administrator) or with `argo-usb`: lists the USB sticks and external drives plugged into the computer (partitions of USB/removable disks with ext4, XFS, Btrfs, exFAT, NTFS or FAT, never the system disk) with a **Mount** / **Unmount** button. Mounted in `/mnt/usb-<label>` with `nosuid,nodev,noexec` (an `Argo` folder owned by the app on ext4/XFS/Btrfs, which the archive's folder list proposes); nothing is mounted automatically, drives must be mounted again after a restart. Same request-file + root-service pattern as backups (the partition is chosen from what `lsblk` shows, never from a path). Not available in containers. Installed and enabled by `install.sh` where it can work (`USB_HELPER=1`, `argo-usb.path`).
+- Change the IP address from Settings → Network (administrator) or with `argo-netconfig`: automatic (DHCP) or fixed address, mask, gateway and DNS for the wired card, with `ifupdown` or `systemd-networkd`. Only private addresses (10.x, 172.16–31.x, 192.168.x) so the HTTPS certificate keeps working; `WEBRTC_CANDIDATES` follows the new address and the restart renews the certificate. The change stays pending until it is confirmed from the new address; without confirmation (or after a restart) the previous settings come back by themselves. The request goes through a root service that validates it again (same rules as the server), refuses cards with bridges, VLANs, bonds, Wi-Fi or `up`/`down` commands, and is not offered in containers or with NetworkManager. Not tested on real hardware yet.
+- Messages that come from cameras or the network (refused/timed-out connection, wrong password, too many attempts, session expired, path not found, busy device, certificate…) are translated in the 5 languages, with the original text kept after the translation; unknown messages are shown as sent.
+- Cameras that stream H.265 (Eufy S340): browsers that cannot decode H.265 now get an H.264 conversion made by ffmpeg through go2rtc while someone is watching (`<camera>_main_h264`, `_sub_h264`), instead of a black tile. `GO2RTC_HARDWARE=1` tries hardware acceleration.
+
+## 0.4.0 — 2026-12-03
+
+### Added
+- Backup and restore: `argo-backup` writes an encrypted copy (AES-256, PBKDF2) of the configuration (cameras and credentials, settings, database, recognised faces, the secret key in `/etc/cam-app.env`, the certificates) to an external device, with rotation, `--require-mount` and a daily systemd timer (`argo-backup --setup`); `argo-restore` brings everything back on a new machine, keeping what was there before. `install.sh` installs both.
+- Settings → Backup (administrator): result of the last backup, "Back up now", destination (mounted devices under `/mnt`, `/media`, `/srv`), copies to keep, schedule (off / daily / weekly at a time), first-time encryption password (can be generated), list of copies and restore with the password. The app, which has no privileges, only leaves a request file; a systemd path unit runs `argo-backup --request` as root, which validates every field (destination resolved and restricted to those folders on an external mount, times and days from fixed lists, copy to restore by name inside the configured destination, password never logged) and writes the result to `/var/lib/argo-backup`.
+
+### Changed
+- `install.sh` also installs `argo-backup` and `argo-restore` in `/usr/local/bin`, the `argo-backup` timer (off until configured), the request service and path unit used by Settings, and `BACKUP_HELPER=1` in `/etc/cam-app.env`. After updating, configure the backup once from Settings → Backup (or `argo-backup --setup --dest <folder>`).
+
+## 0.3.3 — 2026-12-02
+
+### Security
+- Sign-in page: the page to return to after signing in (`next`) could point to another site by using a tab character; now only pages of this site are accepted.
+- Per-account sign-in limit: the count no longer resets every 15 minutes, and a successful sign-in no longer resets it; it clears after 24 hours without failures, so a continuous attack stays at about 100 attempts a day. The browser a user already signed in from is exempt from this wait (signed "known device" cookie): an attack can no longer lock the owner out.
+- New local certificate authorities have name constraints: they can only sign for private addresses and local names. Authorities created before: `install.sh --update --renew-ca` (then reinstall it on the devices).
+- Eufy sign-in tool: exact dependency versions, installed with `npm ci --ignore-scripts`; the tests also check the dependencies for known serious vulnerabilities.
+- `install.sh` checks the signature of the Node.js checksums with the Node.js release keys.
+
+### Changed
+- `install.sh --update`: updates the app, Node.js (latest of the same major line), the system packages and the service, keeping data, configuration, the HTTPS choice and the Eufy tool.
+- Installs without the systemd runtime folder no longer leave a temporary folder behind at every restart.
+- Example IP addresses in the tests and messages.
+
+## 0.3.2 — 2026-12-02
+
+**Security fixes: updating is recommended.**
+
+### Security
+- Open live video and event streams are closed as soon as access ends: logout, expired or revoked session, user disabled or deleted, role or password changed, camera access removed.
+- The direct WebRTC offer through the video proxy is blocked: video goes only through the WebSocket that the server tracks (the interface already used only that).
+- With privacy mode on, a camera's last image is neither stored nor shown, and the one already saved is deleted.
+- Home Assistant locks and covers can be operated only by administrators by default; a checkbox on each icon changes it.
+- Login attempts are also limited per account (a growing wait after 10 failures, from any address); IPv6 addresses are counted per /64 network; password checks run in a bounded queue.
+- `TRUST_PROXY` now takes the IP address of the reverse proxy, and only the address added by the proxy in `X-Forwarded-For` counts. `TRUST_PROXY=1` still works, with a warning in the log.
+- Clips are fetched from the network archive only when the database says they are archived, at most two at a time.
+- `install.sh` verifies the SHA-256 checksum of the go2rtc download.
+
+### Fixed
+- The "original from the hub" download returned the event data instead of the video.
+- A request on an unknown sub-path of a camera could update or delete the camera (administrators only).
+- The hour filter in the event search now works correctly with paging.
+
+### Changed
+- API routes are declared in one table, each with its permission (`lib/router.js`); a test checks every route for every role.
+- Interface files are kept in memory, compressed, with ETag: pages reload faster.
+- The installed version is shown at the bottom of Settings (administrator only).
+
+## 0.3.1 — 2026-12-01
+
+- **Bug report** button at the bottom of Settings (administrator only): a text with the state of the installation and the latest logs, with addresses, passwords, keys and names masked, to review and attach to an issue.
+- Fixed: a frozen video in the floating window is reconnected while the app is minimised.
+
+## 0.3.0 — 2026-12-01
+
+**This release fixes security problems present in 0.2.0: updating is recommended.**
+
+### New
+- **Timeline**: clips laid out like in a video editor, one track per camera. Choose the time range and the cameras, zoom with the mouse wheel (Shift + wheel scrolls), drag the red playhead. Cameras active at the same moment play beside the main view; double click a view for full screen. Speeds from slow motion (−4×, −2×, −1.5×) through normal (0) to fast (+1.5×, +2×, +4×).
+- **Recording exclusions per camera**: choose which event types a camera does not record (for example a doorbell that keeps people, pets and vehicles but not plain motion). Fire and flood are always recorded.
+- **Recognition visibility sliders**: how much of a face, pet or vehicle must be visible before it is recognised (5 levels each).
+- **CPU and memory** of the Argo container in the top bar (administrator only).
+- **Named subjects are coloured** by type: people, pets, vehicles.
+- Click a recognition image to enlarge it.
+- Donation button (administrator only, can be hidden).
+
+### Security
+- Fixed a path traversal in the media routes and a crash caused by a crafted `Range` header.
+- Users who are not administrators no longer receive private recognition data.
+- Setting a camera's last image now requires the *control* permission.
+- API errors no longer expose internal details.
+- Deleting events also deletes the related biometric data.
+
+### Changed
+- Recognition models run in a separate thread, so the interface stays responsive during analysis.
+- Excluded motion is classified before being stored, so unwanted events are never written to disk.
+- Faster event and recognition queries; Reolink hub import is safer and stops when disk space runs low.
+- Animals can be merged across species (for example a dog recognised once as a cat).
+
+### Fixed
+- Live streams that stop advancing are reopened automatically.
+- False fire/flood alarms no longer create permanent blind zones: they expire and can be forgotten.
+- Registered subjects missing from the *Merge with* list.
+- Failures that were silently ignored are now logged.
+
+### For developers
+- Automated tests (`npm test`) and a GitHub Actions workflow.
+
+### Updating
+Build a new package and run the installer again (see the README). Data in `/var/lib/cam-app` is kept; take a snapshot or backup first.

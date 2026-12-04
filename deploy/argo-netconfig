@@ -1,0 +1,448 @@
+#!/usr/bin/env bash
+# Argo — cambio dell'indirizzo IP del computer (scheda cablata): automatico (DHCP) oppure fisso.
+#
+#   argo-netconfig                                      mostra la rete attuale e lo stato della modifica in corso
+#   argo-netconfig --dhcp [--iface SCHEDA]              indirizzo automatico (DHCP)
+#   argo-netconfig --static IP/MASCHERA --gateway GW [--dns A,B,C] [--iface SCHEDA]
+#                                                       indirizzo fisso, es.  --static 192.168.1.50/24 --gateway 192.168.1.1
+#   argo-netconfig --confirm                            conferma la modifica (dopo aver verificato che Argo risponde)
+#   argo-netconfig --revert                             torna subito alla configurazione di prima
+#   argo-netconfig --probe                              controlla se questo sistema è supportato (esce con 3 se no)
+#   opzione:  --no-rollback   applica e conferma subito, senza il ripristino automatico (per le prove dal terminale)
+#
+# Cosa fa: riscrive la configurazione di rete della scheda (ifupdown, /etc/network/interfaces, oppure systemd-networkd),
+# la riapplica, aggiorna WEBRTC_CANDIDATES in /etc/cam-app.env e riavvia Argo (che rinnova da solo il certificato HTTPS
+# per il nuovo indirizzo). Gli indirizzi devono essere PRIVATI (10.x, 172.16–31.x, 192.168.x): l'autorità locale che firma
+# il certificato non può emetterne per altri.
+#
+# Rete a rischio: se il nuovo indirizzo non funziona non si potrebbe più raggiungere Argo. Per questo la modifica resta
+# "in attesa di conferma" per qualche minuto (predefinito 4 + 0,5): se non la confermi (da Impostazioni → Rete aprendo il
+# NUOVO indirizzo, o con  argo-netconfig --confirm ), o se il computer si riavvia, tutto torna com'era.
+#
+# L'app (senza privilegi) fa le sue richieste creando $DATA_DIR/netconfig-request (JSON); l'unità argo-netconfig.path avvia
+# "argo-netconfig --request", che le riconvalida (argo-netconfig-helper.mjs, stesse regole del server) prima di toccare
+# qualsiasi cosa. Non gira in contenitori (Proxmox/LXC gestiscono la rete da fuori) né con NetworkManager.
+set -euo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+export LC_ALL=C.UTF-8 LANG=C.UTF-8
+umask 077
+
+# Percorsi: modificabili con variabili d'ambiente solo per i test (ARGO_NET_DRY=1: non tocca rete né servizi).
+ENV_FILE="${ARGO_ENV_FILE:-/etc/cam-app.env}"
+APP_DIR="${APP_DIR:-/opt/cam-app}"
+HELPER="${ARGO_NET_HELPER:-$APP_DIR/deploy/argo-netconfig-helper.mjs}"
+STATUS_DIR="${ARGO_NET_STATUS_DIR:-/var/lib/argo-netconfig}"   # di root, leggibile da tutti: l'app mostra network-status.json
+STATE="$STATUS_DIR/state"                                      # solo root: copie di sicurezza e modifica in corso
+IFACES_FILE="${ARGO_INTERFACES_FILE:-/etc/network/interfaces}"
+NETWORKD_DIR="${ARGO_NETWORKD_DIR:-/etc/systemd/network}"
+NETWORKD_FILE="$NETWORKD_DIR/10-argo.network"
+RESOLV="${ARGO_RESOLV_FILE:-/etc/resolv.conf}"
+ROLLBACK_SECS="${ARGO_NET_ROLLBACK_SECS:-240}"
+LEASE_WAIT="${ARGO_NET_LEASE_WAIT:-30}"
+SELF="${ARGO_NET_SELF:-/usr/local/bin/argo-netconfig}"
+DRY="${ARGO_NET_DRY:-}"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
+ERRMSG=""
+die() { ERRMSG="$*"; printf '\033[1;31mErrore:\033[0m %s\n' "$*" >&2; exit 1; }
+
+RECORD=""          # azione da registrare come "ultima" all'uscita (apply, confirm, revert, rollback)
+RECORDED=0
+REQ_WORK=""
+STATUS_ON_EXIT=0
+
+kv() { # kv FILE CHIAVE → valore (le righe sono CHIAVE=valore e non si eseguono mai)
+  [ -f "$1" ] || return 0
+  { grep -m1 "^$2=" "$1" 2>/dev/null || true; } | cut -d= -f2-
+}
+set_last() { # set_last AZIONE 0|1 ERRORE
+  mkdir -p "$STATE"
+  {
+    echo "ACTION=$1"; echo "OK=$2"; echo "AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "ERROR=$(printf '%s' "$3" | tr -d '\n\r' | head -c 300)"
+  } > "$STATE/last"
+  RECORDED=1
+}
+pend_set() { # pend_set CHIAVE VALORE
+  local f="$STATE/pending"
+  { { grep -v "^$1=" "$f" 2>/dev/null || true; }; echo "$1=$2"; } > "$f.tmp"
+  mv -f "$f.tmp" "$f"
+}
+write_atomic() { # write_atomic FILE MODO  (contenuto da stdin)
+  local f="$1" tmp="$1.argo-tmp"
+  cat > "$tmp" && chmod "$2" "$tmp" && mv -f "$tmp" "$f"
+}
+
+# ---------- schede e sistema ----------
+sys_ifaces() { # schede cablate fisiche, separate da virgola
+  if [ -n "${ARGO_NET_LIST+x}" ]; then printf '%s' "$ARGO_NET_LIST"; return 0; fi
+  local d n out=""
+  for d in /sys/class/net/*; do
+    [ -e "$d" ] || continue
+    n="$(basename "$d")"
+    [ "$n" != lo ] || continue
+    [ -e "$d/device" ] && [ ! -d "$d/wireless" ] || continue   # niente schede virtuali (docker, veth, ponti) né Wi-Fi
+    out="${out:+$out,}$n"
+  done
+  printf '%s' "$out"
+}
+in_list() { case ",$2," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+in_container() {
+  [ -z "${ARGO_TEST:-}" ] || return 1
+  command -v systemd-detect-virt >/dev/null 2>&1 && [ "$(systemd-detect-virt -c 2>/dev/null || true)" != none ]
+}
+default_iface() { ip -4 route show default 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="dev") {print $(i+1); exit}}' || true; }
+pick_iface() {
+  local list d; list="$(sys_ifaces)"; d="$(default_iface)"
+  if [ -n "$d" ] && in_list "$d" "$list"; then printf '%s' "$d"; else printf '%s' "${list%%,*}"; fi
+}
+backend_for() { # ifupdown | networkd | none
+  local list; list="$(sys_ifaces)"
+  if [ -z "$list" ] || ! in_list "$1" "$list" || in_container; then echo none; return 0; fi
+  if [ -n "${ARGO_NET_BACKEND:-}" ]; then echo "$ARGO_NET_BACKEND"; return 0; fi
+  if { command -v ifup >/dev/null 2>&1 || [ -n "$DRY" ]; } && [ -f "$IFACES_FILE" ] \
+     && awk -v i="$1" '$1=="iface" && $2==i && $3=="inet" {f=1} END {exit !f}' "$IFACES_FILE"; then
+    echo ifupdown
+  elif command -v networkctl >/dev/null 2>&1 && systemctl is-active --quiet systemd-networkd 2>/dev/null; then
+    echo networkd
+  else
+    echo none
+  fi
+}
+cur_ip() {
+  if [ -n "${ARGO_NET_FAKE_IP_FILE:-}" ]; then cat "$ARGO_NET_FAKE_IP_FILE" 2>/dev/null || true; return 0; fi   # solo test
+  ip -4 -o addr show dev "$1" scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}' || true
+}
+cur_mode() { # dhcp | static | (vuoto = non noto)
+  local m=""
+  if [ "$2" = ifupdown ] && [ -f "$IFACES_FILE" ]; then
+    m="$(awk -v i="$1" '$1=="iface" && $2==i && $3=="inet" {print $4; exit}' "$IFACES_FILE" || true)"
+  elif [ "$2" = networkd ] && [ -f "$NETWORKD_FILE" ]; then
+    if grep -q '^DHCP=' "$NETWORKD_FILE"; then m=dhcp; elif grep -q '^Address=' "$NETWORKD_FILE"; then m=static; fi
+  fi
+  case "$m" in dhcp|static) echo "$m"; return 0 ;; esac
+  if [ -z "${ARGO_NET_FAKE_IP_FILE:-}" ] && [ -n "$(cur_ip "$1")" ]; then
+    if ip -4 -o addr show dev "$1" scope global 2>/dev/null | grep -q 'dynamic'; then echo dhcp; else echo static; fi
+  fi
+}
+is_private() {
+  case "$1" in
+    10.*|192.168.*) return 0 ;;
+    172.*) local s="${1#172.}"; s="${s%%.*}"; [ "$s" -ge 16 ] 2>/dev/null && [ "$s" -le 31 ] ;;
+    *) return 1 ;;
+  esac
+}
+
+# ---------- esito per l'interfaccia ----------
+write_status() {
+  [ -f "$HELPER" ] || return 0
+  mkdir -p "$STATUS_DIR" && chmod 755 "$STATUS_DIR" 2>/dev/null || true
+  local iface backend mode
+  iface="$(kv "$STATE/pending" IFACE)"; [ -n "$iface" ] || iface="$(pick_iface)"
+  backend="none"; [ -z "$iface" ] || backend="$(backend_for "$iface")"
+  mode=""; [ "$backend" = none ] || mode="$(cur_mode "$iface" "$backend")"
+  [ "$backend" != none ] || backend=""
+  ST_FILE="$STATUS_DIR/network-status.json" ST_BACKEND="$backend" ST_IFACE="$iface" ST_MODE="$mode" \
+    ST_PENDING_DEADLINE="$(kv "$STATE/pending" DEADLINE)" ST_PENDING_MODE="$(kv "$STATE/pending" MODE)" \
+    ST_PENDING_ADDRESS="$(kv "$STATE/pending" ADDRESS)" \
+    ST_LAST_ACTION="$(kv "$STATE/last" ACTION)" ST_LAST_OK="$(kv "$STATE/last" OK)" ST_AT="$(kv "$STATE/last" AT)" \
+    ST_LAST_ERROR="$(kv "$STATE/last" ERROR)" node "$HELPER" status 2>/dev/null || return 0
+  chmod 644 "$STATUS_DIR/network-status.json" 2>/dev/null || true
+}
+
+cleanup() {
+  local code=$?
+  [ -z "$REQ_WORK" ] || rm -rf "$REQ_WORK"
+  if [ -n "$RECORD" ] && [ "$RECORDED" -eq 0 ]; then
+    set_last "$RECORD" "$([ "$code" -eq 0 ] && echo 1 || echo 0)" "${ERRMSG:-}" 2>/dev/null || true
+  fi
+  if [ "$STATUS_ON_EXIT" -eq 1 ]; then write_status || true; fi
+}
+trap cleanup EXIT
+
+# ---------- timer di ripristino e servizi ----------
+stop_timer() { [ -n "$DRY" ] || systemctl stop argo-netconfig-rollback.timer >/dev/null 2>&1 || true; }
+start_timer() {
+  [ -z "$DRY" ] || return 0
+  command -v systemd-run >/dev/null 2>&1 || return 1
+  stop_timer
+  systemctl reset-failed argo-netconfig-rollback.service argo-netconfig-rollback.timer >/dev/null 2>&1 || true
+  systemd-run --quiet --unit=argo-netconfig-rollback --on-active="$((ROLLBACK_SECS + LEASE_WAIT))s" \
+    --timer-property=AccuracySec=1s --property=KillMode=process --setenv="APP_DIR=$APP_DIR" --setenv="ARGO_ENV_FILE=$ENV_FILE" "$SELF" --rollback >/dev/null 2>&1
+}
+restart_app() {
+  [ -z "$DRY${ARGO_NO_SERVICE:-}" ] || return 0
+  if command -v systemctl >/dev/null 2>&1 && systemctl cat cam-app >/dev/null 2>&1; then
+    systemctl restart cam-app || warn "Argo non si è riavviato: journalctl -u cam-app -n 50"
+  fi
+}
+
+# ---------- lettura e scrittura della configurazione ----------
+manage_resolv() { [ -f "$RESOLV" ] && [ ! -L "$RESOLV" ] && ! command -v resolvconf >/dev/null 2>&1; }
+
+snapshot() { # snapshot BACKEND
+  rm -rf "$STATE/prev"; mkdir -p "$STATE/prev"
+  case "$1" in
+    ifupdown) cp -p "$IFACES_FILE" "$STATE/prev/interfaces" ;;
+    networkd) if [ -f "$NETWORKD_FILE" ]; then cp -p "$NETWORKD_FILE" "$STATE/prev/network"; fi ;;
+  esac
+  if manage_resolv; then cp -p "$RESOLV" "$STATE/prev/resolv.conf"; fi
+}
+restore_files() { # restore_files BACKEND  (da snapshot)
+  case "$1" in
+    ifupdown) [ ! -f "$STATE/prev/interfaces" ] || cp -p "$STATE/prev/interfaces" "$IFACES_FILE" ;;
+    networkd)
+      if [ -f "$STATE/prev/network" ]; then cp -p "$STATE/prev/network" "$NETWORKD_FILE"; else rm -f "$NETWORKD_FILE"; fi ;;
+  esac
+  [ ! -f "$STATE/prev/resolv.conf" ] || cat "$STATE/prev/resolv.conf" > "$RESOLV"
+}
+write_config() { # BACKEND IFACE MODE ADDRESS PREFIX GATEWAY DNS(spazi)
+  local backend="$1" iface="$2" mode="$3"
+  case "$backend" in
+    ifupdown)
+      if [ "$mode" = dhcp ]; then node "$HELPER" render-ifupdown "$IFACES_FILE" "$iface" dhcp | write_atomic "$IFACES_FILE" 644
+      else
+        # shellcheck disable=SC2086
+        node "$HELPER" render-ifupdown "$IFACES_FILE" "$iface" static "$4" "$5" "$6" $7 | write_atomic "$IFACES_FILE" 644
+      fi ;;
+    networkd)
+      mkdir -p "$NETWORKD_DIR"
+      if [ "$mode" = dhcp ]; then node "$HELPER" render-networkd "$iface" dhcp | write_atomic "$NETWORKD_FILE" 644
+      else
+        # shellcheck disable=SC2086
+        node "$HELPER" render-networkd "$iface" static "$4" "$5" "$6" $7 | write_atomic "$NETWORKD_FILE" 644
+      fi ;;
+    *) return 1 ;;
+  esac
+  # DNS fissi: senza resolvconf né systemd-resolved, /etc/resolv.conf è un file semplice da riscrivere.
+  if [ "$mode" = static ] && [ -n "${7:-}" ] && manage_resolv; then
+    { echo "# Gestito da Argo (argo-netconfig)"; for d in $7; do echo "nameserver $d"; done; } | write_atomic "$RESOLV" 644
+  fi
+}
+net_down() { # prima di cambiare il file: ifdown usa la configurazione ancora in vigore
+  [ -z "$DRY" ] || return 0
+  # (9>&-: i processi che restano in vita, come dhclient, non devono tenere aperto il file del blocco)
+  [ "$1" != ifupdown ] || ifdown --force "$2" >/dev/null 2>&1 9>&- || true
+}
+fake_net_up() { # solo test (ARGO_NET_DRY): l'indirizzo che la scheda avrebbe con la configurazione appena scritta
+  [ -n "${ARGO_NET_FAKE_IP_FILE:-}" ] || return 0
+  local ip=""
+  if [ "$1" = ifupdown ]; then
+    case "$(cur_mode "$2" ifupdown)" in
+      static) ip="$(awk -v i="$2" '$1=="iface" && $2==i && $3=="inet" {f=1; next} f && $1=="address" {split($2,a,"/"); print a[1]; exit} $1=="iface" {f=0}' "$IFACES_FILE")" ;;
+      dhcp) ip="${ARGO_NET_FAKE_DHCP_IP:-}" ;;
+    esac
+  elif grep -q '^Address=' "$NETWORKD_FILE" 2>/dev/null; then
+    ip="$(grep -m1 '^Address=' "$NETWORKD_FILE" | cut -d= -f2- | cut -d/ -f1)"
+  elif grep -q '^DHCP=' "$NETWORKD_FILE" 2>/dev/null; then
+    ip="${ARGO_NET_FAKE_DHCP_IP:-}"
+  fi
+  printf '%s' "$ip" > "$ARGO_NET_FAKE_IP_FILE"
+}
+net_up() { # dopo aver scritto il file; in secondo piano: con DHCP può metterci a lungo e la scadenza la controlliamo noi
+  if [ -n "$DRY" ]; then fake_net_up "$1" "$2"; return 0; fi
+  case "$1" in
+    ifupdown) ip -4 addr flush dev "$2" 2>/dev/null || true; ifup "$2" >/dev/null 2>&1 9>&- & ;;
+    networkd) networkctl reload >/dev/null 2>&1 || true; networkctl reconfigure "$2" >/dev/null 2>&1 || true ;;
+  esac
+}
+wait_ip() { # wait_ip IFACE [ATTESO] → stampa l'indirizzo ottenuto
+  local i=0 ip
+  while [ "$i" -lt "$LEASE_WAIT" ]; do
+    ip="$(cur_ip "$1")"
+    if [ -n "$ip" ] && { [ -z "${2:-}" ] || [ "$ip" = "$2" ]; }; then printf '%s' "$ip"; return 0; fi
+    sleep 1; i=$((i + 1))
+  done
+  return 1
+}
+env_swap() { # env_swap NUOVO VECCHIO
+  [ -f "$ENV_FILE" ] || return 0
+  node "$HELPER" env-ip "$ENV_FILE" "$1" "$2" || warn "WEBRTC_CANDIDATES non aggiornato in $ENV_FILE"
+}
+
+# ---------- azioni ----------
+# Rimette com'era la rete (o, con $1=files, solo i file: all'avvio la rete parte da sola dopo di noi).
+revert_pending() {
+  local mode="${1:-full}" backend iface old new
+  backend="$(kv "$STATE/pending" BACKEND)"; iface="$(kv "$STATE/pending" IFACE)"
+  old="$(kv "$STATE/pending" OLD_IP)"; new="$(kv "$STATE/pending" ADDRESS)"
+  [ "$mode" != full ] || net_down "$backend" "$iface"
+  restore_files "$backend"
+  if [ "$(kv "$STATE/pending" ENV_DONE)" = 1 ] && [ -n "$old" ] && [ -n "$new" ] && [ "$old" != "$new" ]; then env_swap "$old" "$new"; fi
+  if [ "$mode" = full ]; then
+    net_up "$backend" "$iface"
+    wait_ip "$iface" >/dev/null || warn "dopo il ripristino non vedo ancora un indirizzo su $iface"
+    restart_app
+  fi
+  rm -rf "$STATE/pending" "$STATE/prev"
+}
+
+apply_steps() { # applica la modifica; in caso di errore imposta ERRMSG e restituisce 1
+  local backend="$1" new
+  net_down "$backend" "$R_IFACE"
+  write_config "$backend" "$R_IFACE" "$R_MODE" "${R_ADDRESS:-}" "${R_PREFIX:-}" "${R_GATEWAY:-}" "${R_DNS:-}" \
+    || { ERRMSG="Non sono riuscito a scrivere la configurazione di rete"; return 1; }
+  net_up "$backend" "$R_IFACE"
+  if [ "$R_MODE" = static ]; then new="$(wait_ip "$R_IFACE" "$R_ADDRESS" || true)"; else new="$(wait_ip "$R_IFACE" || true)"; fi
+  [ -n "$new" ] || { ERRMSG="Non ho ottenuto l'indirizzo sulla scheda $R_IFACE: tornato alla rete di prima"; return 1; }
+  is_private "$new" || { ERRMSG="L'indirizzo ottenuto ($new) non è privato: serve 10.x, 172.16–31.x o 192.168.x"; return 1; }
+  pend_set ADDRESS "$new"
+  if [ "$new" != "$(kv "$STATE/pending" OLD_IP)" ]; then env_swap "$new" "$(kv "$STATE/pending" OLD_IP)"; fi
+  pend_set ENV_DONE 1
+  restart_app
+}
+
+do_apply() {
+  [ ! -f "$STATE/pending" ] || die "Una modifica della rete è già in corso"
+  in_list "$R_IFACE" "$(sys_ifaces)" || die "Scheda di rete non valida"
+  local backend; backend="$(backend_for "$R_IFACE")"
+  [ "$backend" != none ] || die "La modifica della rete non è attiva su questo sistema"
+  if [ "$backend" = ifupdown ]; then
+    # Ponti, VLAN, bond, Wi-Fi, comandi up/down…: riscrivere la scheda li toglierebbe e la rete si romperebbe.
+    node "$HELPER" check-ifupdown "$IFACES_FILE" "$R_IFACE" 2> "$REQ_WORK/err" || die "$(head -c 300 "$REQ_WORK/err")"
+  fi
+  log "Rete $R_IFACE: ${R_MODE}${R_ADDRESS:+ $R_ADDRESS/$R_PREFIX}"
+  snapshot "$backend"
+  {
+    echo "IFACE=$R_IFACE"; echo "BACKEND=$backend"; echo "MODE=$R_MODE"; echo "OLD_IP=$(cur_ip "$R_IFACE")"
+    echo "ADDRESS=${R_ADDRESS:-}"; echo "DEADLINE=$(( $(date +%s) + ROLLBACK_SECS + LEASE_WAIT ))"
+  } > "$STATE/pending"
+  # Prima si programma il ripristino automatico, poi si tocca la rete: se questo non è possibile, non si prosegue.
+  if ! start_timer; then
+    rm -rf "$STATE/pending" "$STATE/prev"
+    die "Non riesco a programmare il ripristino automatico: la rete non è stata toccata"
+  fi
+  if ! apply_steps "$backend"; then
+    local why="$ERRMSG"
+    warn "$why"
+    stop_timer
+    revert_pending full
+    ERRMSG="$why"
+    exit 1
+  fi
+  if [ "$NO_ROLLBACK" -eq 1 ]; then
+    do_confirm
+  else
+    log "Applicato: $(kv "$STATE/pending" ADDRESS). Conferma entro $((ROLLBACK_SECS / 60)) minuti, altrimenti torno alla rete di prima."
+  fi
+}
+
+do_confirm() {
+  [ -f "$STATE/pending" ] || die "Nessuna modifica della rete da confermare"
+  RECORD=confirm
+  stop_timer
+  rm -rf "$STATE/pending" "$STATE/prev"
+  log "Modifica confermata"
+}
+
+do_revert() { # a mano (Annulla) o per scadenza/riavvio
+  [ -f "$STATE/pending" ] || die "Nessuna modifica della rete da annullare"
+  stop_timer
+  revert_pending "${1:-full}"
+  log "Rete ripristinata come prima"
+}
+
+# ---------- richiesta (dell'app o della riga di comando) ----------
+handle_request() { # handle_request FILE-JSON
+  node "$HELPER" request "$1" > "$REQ_WORK/out" 2> "$REQ_WORK/err" || die "$(head -c 300 "$REQ_WORK/err")"
+  R_ACTION=""; R_IFACE=""; R_MODE=""; R_ADDRESS=""; R_PREFIX=""; R_GATEWAY=""; R_DNS=""
+  while IFS='=' read -r k v; do
+    case "$k" in
+      ACTION) R_ACTION="$v" ;; IFACE) R_IFACE="$v" ;; MODE) R_MODE="$v" ;; ADDRESS) R_ADDRESS="$v" ;;
+      PREFIX) R_PREFIX="$v" ;; GATEWAY) R_GATEWAY="$v" ;; DNS) R_DNS="$v" ;;
+    esac
+  done < "$REQ_WORK/out"
+  exec 9>"$STATUS_DIR/lock"; flock -w 120 9 || die "Una modifica della rete è già in corso"
+  mkdir -p "$STATE"
+  case "$R_ACTION" in
+    apply) RECORD=apply; do_apply ;;
+    confirm) RECORD=confirm; do_confirm ;;
+    revert) RECORD=revert; do_revert ;;
+    *) die "azione sconosciuta" ;;
+  esac
+}
+
+# ---------- avvio ----------
+MODE_RUN=show; CLI_ACTION=""; CLI_IFACE=""; CLI_ADDR=""; CLI_GW=""; CLI_DNS=""; NO_ROLLBACK=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --request) MODE_RUN=request; shift ;;
+    --rollback) MODE_RUN=rollback; shift ;;
+    --boot-check) MODE_RUN=boot; shift ;;
+    --probe) MODE_RUN=probe; shift ;;
+    --dhcp) CLI_ACTION=dhcp; MODE_RUN=cli; shift ;;
+    --static) CLI_ACTION=static; MODE_RUN=cli; CLI_ADDR="${2:?manca IP/MASCHERA}"; shift 2 ;;
+    --gateway) CLI_GW="${2:?manca il gateway}"; shift 2 ;;
+    --dns) CLI_DNS="${2:?mancano i server DNS}"; shift 2 ;;
+    --iface) CLI_IFACE="${2:?manca la scheda}"; shift 2 ;;
+    --confirm) CLI_ACTION=confirm; MODE_RUN=cli; shift ;;
+    --revert) CLI_ACTION=revert; MODE_RUN=cli; shift ;;
+    --no-rollback) NO_ROLLBACK=1; shift ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    *) die "opzione sconosciuta: $1" ;;
+  esac
+done
+
+[ "$(id -u)" -eq 0 ] || [ -n "${ARGO_TEST:-}" ] || die "va eseguito come root"
+command -v node >/dev/null || die "serve node"
+[ -f "$HELPER" ] || die "manca $HELPER"
+export ARGO_SYS_NET_LIST; ARGO_SYS_NET_LIST="$(sys_ifaces)"
+mkdir -p "$STATE"; chmod 755 "$STATUS_DIR"; chmod 700 "$STATE"
+STATUS_ON_EXIT=1
+
+R_ACTION=""; R_IFACE=""; R_MODE=""; R_ADDRESS=""; R_PREFIX=""; R_GATEWAY=""; R_DNS=""
+case "$MODE_RUN" in
+  show)
+    STATUS_ON_EXIT=0
+    iface="$(pick_iface)"; [ -n "$iface" ] || die "nessuna scheda di rete cablata trovata"
+    backend="$(backend_for "$iface")"
+    echo "Scheda:     $iface   (gestita con: $backend)"
+    echo "Indirizzo:  $(cur_ip "$iface")   modalità: $(cur_mode "$iface" "$backend")"
+    echo "Gateway:    $(ip -4 route show default 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="via") {print $(i+1); exit}}')"
+    [ ! -f "$STATE/pending" ] || echo "In corso:   modifica da confermare entro $(( $(kv "$STATE/pending" DEADLINE) - $(date +%s) )) s (argo-netconfig --confirm | --revert)"
+    [ "$backend" != none ] || echo "Cambio IP non disponibile su questo sistema (contenitore, NetworkManager o scheda non gestita)."
+    ;;
+  probe)
+    iface="$(pick_iface)"
+    [ -n "$iface" ] && [ "$(backend_for "$iface")" != none ] || { write_status; exit 3; }
+    ;;
+  boot)
+    # Riavvio prima della conferma: la rete riparte con la configurazione di prima (prima che la rete si avvii).
+    [ -f "$STATE/pending" ] || exit 0
+    exec 9>"$STATUS_DIR/lock"; flock -w 30 9 || true
+    revert_pending files
+    set_last rollback 1 ""
+    ;;
+  rollback)
+    # Scaduto il tempo senza conferma (avviato dal timer).
+    exec 9>"$STATUS_DIR/lock"; flock -w 120 9 || true
+    [ -f "$STATE/pending" ] || exit 0
+    warn "Modifica della rete non confermata: ripristino"
+    revert_pending full
+    set_last rollback 1 ""
+    ;;
+  request)
+    REQ_WORK="$(mktemp -d "${ARGO_TMPDIR:-/run}/argo-netconfig-req.XXXXXX" 2>/dev/null || mktemp -d)"
+    reqfile="${ARGO_DATA_DIR:-}"
+    if [ -z "$reqfile" ] && [ -f "$ENV_FILE" ]; then reqfile="$(grep -E '^DATA_DIR=' "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)"; fi
+    reqfile="${reqfile:-/var/lib/cam-app}/netconfig-request"
+    [ -f "$reqfile" ] && [ ! -L "$reqfile" ] || die "richiesta non trovata"
+    cp "$reqfile" "$REQ_WORK/req" || die "richiesta illeggibile"
+    rm -f "$reqfile"   # consumata subito
+    handle_request "$REQ_WORK/req"
+    ;;
+  cli)
+    REQ_WORK="$(mktemp -d)"
+    [ -n "$CLI_IFACE" ] || CLI_IFACE="$(pick_iface)"
+    CLI_IPADDR="${CLI_ADDR%%/*}"; CLI_PREFIX=""; case "$CLI_ADDR" in */*) CLI_PREFIX="${CLI_ADDR##*/}" ;; esac
+    CLI_ACTION="$CLI_ACTION" CLI_IFACE="$CLI_IFACE" CLI_IPADDR="$CLI_IPADDR" CLI_PREFIX="$CLI_PREFIX" CLI_GW="$CLI_GW" CLI_DNS="$CLI_DNS" \
+      node -e '
+        const e = process.env, a = e.CLI_ACTION;
+        const o = a === "confirm" || a === "revert" ? { action: a } : { action: "apply", iface: e.CLI_IFACE, mode: a };
+        if (a === "static") Object.assign(o, { address: e.CLI_IPADDR, prefix: e.CLI_PREFIX, gateway: e.CLI_GW, dns: e.CLI_DNS ? e.CLI_DNS.split(",") : [] });
+        process.stdout.write(JSON.stringify(o));
+      ' > "$REQ_WORK/req"
+    handle_request "$REQ_WORK/req"
+    ;;
+esac
