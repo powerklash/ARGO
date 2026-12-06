@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Changed
+- Settings → Notifications: the "Do not notify me about these recognised subjects" list is now a collapsible section (closed by default, shows how many are muted) with a search box, so it stays manageable with many faces.
+
 ## 2026.12.1 — 2026-12-04
 
 ### Security
