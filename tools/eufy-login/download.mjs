@@ -1,0 +1,66 @@
+// Scarica un filmato dalla scheda interna di una telecamera Eufy (come fa l'app Eufy dal "Riproduci" di un evento).
+//   echo '{"stationSn":"…","deviceSn":"…","path":"/…","cipher":221}' | node download.mjs <file-di-uscita>
+// Scrive il video grezzo (H.264 o H.265) nel file di uscita; a Argo, su stdout, righe "@@DL {json}" con lo stato.
+// Usa la sessione Eufy già salvata (come push.mjs) e il protocollo P2P della libreria eufy-security-client.
+// Uscita: 0 = filmato scritto, 2 = serve rifare l'accesso Eufy, 1 = altro errore. Non stampa segreti né percorsi.
+import { HTTPApi, Station, Device } from 'eufy-security-client';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as secrets from '../../lib/secrets.js';
+
+const DATA = path.resolve(process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data'));
+const out = (obj) => process.stdout.write(`@@DL ${JSON.stringify(obj)}\n`);
+const finish = (code, msg) => { out({ t: 'exit', code, msg }); setTimeout(() => process.exit(code), 100); };
+const TIMEOUT_MS = Number(process.env.EUFY_DL_TIMEOUT_MS) || 150_000;
+
+const target = process.argv[2];
+let req = '';
+for await (const c of process.stdin) req += c;
+let job;
+try { job = JSON.parse(req); } catch { job = null; }
+if (!target || !job?.stationSn || !job?.deviceSn || !job?.path) finish(1, 'richiesta incompleta');
+else run().catch((e) => finish(1, e.message || String(e)));
+
+async function run() {
+  setTimeout(() => finish(1, 'tempo scaduto'), TIMEOUT_MS).unref();
+  let session;
+  try { session = secrets.readSecretFile(path.join(DATA, 'eufy-session.json'))?.data; } catch (e) { return finish(1, e.message); }
+  if (!session?.token) return finish(2, 'Sessione Eufy mancante');
+  if (session.tokenExpiration && Date.now() >= session.tokenExpiration) return finish(2, 'Sessione Eufy scaduta');
+  const api = await HTTPApi.initialize(session.country || 'IT', 'sessione', 'non-usata', session.persistentData);
+  api.setToken(session.token);
+  if (session.tokenExpiration) api.setTokenExpiration(new Date(session.tokenExpiration));
+  api.on('captcha request', () => finish(2, 'Eufy chiede un captcha'));
+  api.on('tfa request', () => finish(2, 'Eufy chiede un codice di verifica'));
+  await api.refreshAllData();
+  const rawStation = api.getStations()[job.stationSn];
+  const rawDevice = api.getDevices()[job.deviceSn];
+  if (!rawStation || !rawDevice) return finish(1, 'telecamera non trovata nell’account Eufy');
+  out({ t: 'step', step: 'account' });
+
+  const station = await Station.getInstance(api, rawStation, undefined, undefined, false);
+  const device = await Device.getInstance(api, rawDevice, false);
+  let bytes = 0;
+  const file = fs.createWriteStream(target);
+  let codec = '';
+  station.on('download start', (_st, _ch, metadata, video, audio) => {
+    codec = String(metadata?.videoCodec ?? '');
+    out({ t: 'step', step: 'download', codec });
+    video.on('data', (b) => { bytes += b.length; file.write(b); });
+    audio.on('data', () => {}); // l'audio non serve
+  });
+  station.on('download finish', () => {
+    out({ t: 'done', bytes, codec });
+    file.end(() => finish(bytes > 0 ? 0 : 1, bytes > 0 ? '' : 'nessun dato ricevuto'));
+  });
+  station.on('command result', (_st, result) => {
+    if (result?.command_type === 1024 /* CMD_DOWNLOAD_VIDEO */ && result.return_code !== 0) finish(1, `la telecamera ha rifiutato il download (codice ${result.return_code})`);
+  });
+  station.on('connect', async () => {
+    out({ t: 'step', step: 'connesso' });
+    try { await station.startDownload(device, job.path, job.cipher); } catch (e) { finish(1, e.message); }
+  });
+  station.on('connection error', (_st, e) => finish(1, 'collegamento P2P non riuscito: ' + (e?.message || e)));
+  await station.connect();
+}

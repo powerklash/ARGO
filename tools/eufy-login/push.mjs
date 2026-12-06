@@ -83,7 +83,7 @@ async function run() {
     out({
       t: 'msg', diag, name: m.name, title: m.title, content: m.content, type: m.type, eventType: m.event_type, msgType: m.msg_type,
       deviceSn: m.device_sn, stationSn: m.station_sn, eventTime: m.event_time, hasPic: !!m.pic_url, pic, picErr, pushCount: m.push_count, id: m.unique_id,
-      session: m.event_session, filePath: m.file_path,
+      session: m.event_session, filePath: m.file_path, cipher: m.cipher, storageType: m.storage_type, channel: m.channel,
     });
   });
   await push.open();
