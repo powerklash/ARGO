@@ -177,7 +177,16 @@ if [ "$ENV_ONLY" -eq 0 ]; then
     # credenziali Eufy e riceve la chiave dei segreti, quindi niente aggiornamenti silenziosi delle sue dipendenze.
     (cd "$APP_DIR/tools/eufy-login" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error)
   fi
+  # Il codice è di root e l'utente del servizio non può modificarlo: cartelle 755, file 644 (i pacchetti preparati
+  # su Windows arrivano con permessi larghi, ad esempio lib 777 e server.js 666), eseguibili solo dove servono.
+  # L'unico posto dove il servizio scrive è $DATA_DIR.
   chown -R root:root "$APP_DIR"
+  find "$APP_DIR" -type d -exec chmod 755 {} +
+  find "$APP_DIR" -type f ! -path '*/node_modules/*' -exec chmod 644 {} +
+  find "$APP_DIR" -type f -path '*/node_modules/*' -exec chmod u+rw,go+r,go-w {} +
+  for f in "$APP_DIR"/deploy/* "$APP_DIR"/deploy/proxmox/*; do
+    if [ -f "$f" ] && [ "$(head -c2 "$f")" = "#!" ]; then chmod 755 "$f"; fi
+  done
   chmod 755 "$APP_DIR/bin/go2rtc"
   # Dati di installazioni precedenti: solo il proprietario li legge (database, credenziali delle telecamere).
   find "$DATA_DIR" -maxdepth 1 -type f -exec chmod 600 {} + 2>/dev/null || true

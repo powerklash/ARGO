@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Security
+- `install.sh` (installation and `--update`) now sets the permissions of `/opt/cam-app`: owned by root, directories 755, files 644 (executable only where needed: `bin/go2rtc` and the scripts in `deploy/`), nothing writable by group or others. Packages prepared on Windows arrive with wide permissions (for example `lib` 777, `server.js` 666), which would let the service user change its own code. The service writes only in `/var/lib/cam-app`.
+
 ## 2026.12.1 — 2026-12-04
 
 ### Security
