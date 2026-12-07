@@ -7,6 +7,10 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ### Added
 - Battery Eufy cameras (e.g. SoloCam): the clip of a push event is now downloaded from the camera's internal storage (the camera wakes up for the download, over local P2P via `tools/eufy-login/download.mjs`), converted to mp4 without re-encoding and shown in the event; when the notification's thumbnail cannot be decoded, the event image is taken from the clip. Needs the file path that Eufy sends in one of the two notifications of each event. Turned off with the existing clip length set to 0. Not tested on a real camera yet.
 
+### Fixed
+- Activity log: the Node.js "ExperimentalWarning: SQLite is an experimental feature" message (and its "Use `node --trace-warnings`" line) no longer shows up as an error at every restart. It came from the child process that computes the boxes around people and vehicles in event clips, whose output was copied into the log as errors; the child now starts with the warning disabled and Node warnings are filtered out of its output.
+- A snapshot that could not be taken for an event ("timed out") is now a warning, not an error: the event is saved anyway, only without the picture.
+
 ### Changed
 - Eufy push notifications: the log now records the shape of the data that could allow downloading the clip from a battery camera (field names, file path pattern with digits and letters masked, cipher id, storage type), and the first 24 bytes of a thumbnail that cannot be decoded (new `v8_eufysecurity:` format). No values or secrets are logged.
 - Settings → Notifications: the "Do not notify me about these recognised subjects" list is now a collapsible section (closed by default, shows how many are muted) with a search box, so it stays manageable with many faces.
