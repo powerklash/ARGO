@@ -4,7 +4,7 @@
 // Usa la sessione Eufy già salvata (come push.mjs) e il protocollo P2P della libreria eufy-security-client.
 // Uscita: 0 = filmato scritto, 2 = serve rifare l'accesso Eufy, 1 = altro errore. Non stampa segreti né percorsi.
 import { HTTPApi, Station, Device, Camera, SoloCamera } from 'eufy-security-client';
-import NodeRSA from 'node-rsa'; // già installato con la libreria Eufy
+import { readClipKey } from './cipher-key.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,35 +51,18 @@ async function run() {
   station.initialize();
   const device = await (Device.isSoloCameras(rawDevice.device_type) ? SoloCamera : Camera).getInstance(api, rawDevice, {});
   if (!device.hasCommand('deviceStartDownload')) return finish(1, `la libreria Eufy non prevede il download per questo modello (tipo ${rawDevice.device_type})`);
-  // Chiave con cui la telecamera cifra il filmato: la scarichiamo noi per accettare più formati di quelli che la libreria sa leggere.
-  // Nel log finisce solo la forma (mai il valore).
+  // Chiave con cui la telecamera cifra il filmato: la scarichiamo noi (formato vecchio RSA o busta ECIES con chiave ellittica).
+  // Nel log finisce solo la forma e quale variante ha funzionato, mai il valore.
   let rsaKey = null;
   try {
     const cipher = await api.getCipher(job.cipher, rawStation.member?.admin_user_id);
-    const pem = String(cipher?.private_key ?? '');
-    const body = pem.replace(/-----[^-]+-----|\s/g, '');
-    const der = Buffer.from(body, 'base64');
-    const has = (hex) => der.includes(Buffer.from(hex, 'hex'));
-    const alg = has('2a864886f70d010101') ? 'rsa' : has('2a8648ce3d0201') ? 'ec' : has('2b6570') ? 'ed25519' : 'altro';
-    let how = 'nessuno';
-    if (alg === 'rsa' || alg === 'altro') {
-      for (const fmt of ['pkcs8', 'pkcs1', 'pkcs8-private-pem', 'pkcs1-private-pem']) {
-        try {
-          const k = new NodeRSA();
-          const label = fmt.startsWith('pkcs1') ? 'RSA PRIVATE KEY' : 'PRIVATE KEY';
-          k.importKey(fmt.endsWith('pem') ? `-----BEGIN ${label}-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END ${label}-----` : body, fmt);
-          k.setOptions({ encryptionScheme: 'pkcs1', environment: 'browser' });
-          rsaKey = k;
-          how = fmt;
-          break;
-        } catch { /* si prova il formato successivo */ }
-      }
-    }
-    out({ t: 'step', step: `cifrario (campi ${Object.keys(cipher || {}).sort().join('/')}, chiave ${alg}, ${pem.length} caratteri${/^-----BEGIN/.test(pem) ? ', con intestazione PEM' : ', senza intestazione PEM'}, lettura ${how})` });
+    const r = readClipKey(cipher);
+    rsaKey = r.key;
+    out({ t: 'step', step: `cifrario (campi ${Object.keys(cipher || {}).sort().join('/')}, ${String(cipher?.private_key ?? '').length} caratteri, lettura: ${r.how})` });
   } catch (e) {
     out({ t: 'step', step: `cifrario non letto: ${e.message}` });
   }
-  if (!rsaKey) return finish(1, 'la chiave del filmato non è una RSA leggibile (vedi il passo «cifrario» nel log)');
+  if (!rsaKey) return finish(1, 'la chiave del filmato non è leggibile (vedi il passo «cifrario» nel log)');
   station.p2pSession.currentMessageState[3 /* P2PDataType.BINARY */].rsaKey = rsaKey;
   let bytes = 0;
   const file = fs.createWriteStream(target);
