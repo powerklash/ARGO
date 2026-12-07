@@ -295,7 +295,8 @@ function sourceTags(e) {
   const tags = [];
   const mk = (icon, key) => { const b = badge(''); b.classList.add('src'); b.innerHTML = `${svgIcon(icon, 12)} `; b.append(t(key)); return b; };
   const src = e.meta?.source;
-  if (src === 'reolink-hub') tags.push(mk('server-network', 'src.hub'));
+  if (src === 'usb-import') tags.push(mk('import', 'src.imported'));
+  else if (src === 'reolink-hub') tags.push(mk('server-network', 'src.hub'));
   else if (src === 'eufy-push') tags.push(mk('cloud', 'src.eufy'));
   else tags.push(mk(e.archived ? 'archive' : 'harddisk', e.archived ? 'src.archive' : 'src.local'));
   if (e.meta?.hubLinked) tags.push(mk('server-network', 'src.hubCopy'));
@@ -435,6 +436,25 @@ function card(e) {
 let selectMode = false;
 const selected = new Set();
 
+/** Scelta della telecamera per i video importati selezionati ("Importato" = nessuna). Cambia solo gli eventi importati. */
+function cameraPicker(getIds, onDone) {
+  const sel = el('select', { title: t('ev.setCamera') }, el('option', { value: '__' }, `${t('ev.setCamera')}…`), el('option', { value: '' }, t('imp.noCam')),
+    ...(state.cameras || []).map((c) => el('option', { value: c.id }, c.name)));
+  sel.onchange = async () => {
+    const v = sel.value;
+    sel.value = '__';
+    const ids = getIds();
+    if (v === '__' || !ids.length) return;
+    try {
+      const r = await api('POST', '/api/events/set-camera', { ids, camId: v || undefined });
+      const cam = camById(v);
+      toast(t('ev.cameraChanged', { n: r.changed }));
+      onDone({ camId: v || 'cam_0000c0de', camName: cam?.name || 'Importato', changed: r.changed });
+    } catch (err) { toast(errorText(err), { kind: 'err' }); }
+  };
+  return sel;
+}
+
 function renderBulk() {
   const box = $('#ev-bulk');
   if (!box) return;
@@ -460,6 +480,19 @@ function renderBulk() {
         } catch (err) { toast(errorText(err), { kind: 'err' }); }
       },
     }, `🗑 ${t('ev.deleteSel', { n: selected.size })}`),
+    el('button', {
+      type: 'button', disabled: selected.size === 0,
+      onclick: async () => {
+        try {
+          const r = await api('POST', '/api/events/analyze-video', { ids: [...selected].slice(0, 200) });
+          toast(t('ev.videoQueued', { n: r.queued }));
+        } catch (err) { toast(errorText(err), { kind: 'err' }); }
+      },
+    }, `🔍 ${t('ev.analyzeVideoSel')}`),
+    cameraPicker(() => [...selected], (r) => {
+      for (const e of results) if (selected.has(e.id) && e.meta?.source === 'usb-import') { e.camId = r.camId; e.camName = r.camName; }
+      renderResults();
+    }),
     el('button', { type: 'button', onclick: () => { selectMode = false; selected.clear(); renderResults(); renderBulk(); } }, t('ev.done')),
   );
 }
@@ -496,7 +529,22 @@ function showDetail(e) {
           try { await api('POST', `/api/events/${e.id}/reanalyze`); toast(t('ev.reanalyzeStarted')); } catch (err) { toast(errorText(err), { kind: 'err' }); }
           ev.target.disabled = false;
         },
-      }, `↻ ${t('ev.reanalyze')}`)) : null,
+      }, `↻ ${t('ev.reanalyze')}`),
+      e.clip && !e.archived ? el('button', {
+        type: 'button', class: 'mini',
+        onclick: async (ev) => {
+          ev.target.disabled = true;
+          try { const r = await api('POST', '/api/events/analyze-video', { ids: [e.id] }); toast(t('ev.videoQueued', { n: r.queued })); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+          ev.target.disabled = false;
+        },
+      }, `🔍 ${t('ev.analyzeVideo')}`) : null,
+      e.meta?.videoAnalysis ? badge(t('ev.videoAnalysed', { n: e.meta.videoAnalysis.frames }), 'analysed') : null) : null,
+    isAdmin() && e.meta?.source === 'usb-import' ? el('div', { class: 'row' }, cameraPicker(() => [e.id], (r) => {
+      e.camId = r.camId; e.camName = r.camName;
+      for (const x of results) if (x.id === e.id) { x.camId = r.camId; x.camName = r.camName; }
+      renderResults();
+      showDetail(e);
+    })) : null,
     e.clip && e.snapshot ? el('a', { href: `/media/${e.snapshot}`, target: '_blank' }, '🖼') : null,
     e.clip ? el('a', { class: 'dl', href: `/media/${e.clip}`, download: e.clip.split('/').pop() }, `⬇ ${t('ev.downloadOrig')}`) : null,
     e.meta?.hubName ? el('a', { class: 'dl', href: `/api/events/${e.id}/hub-original` }, `⬇ ${t('ev.hubOriginal')}`) : null,

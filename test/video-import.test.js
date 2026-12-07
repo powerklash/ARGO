@@ -92,7 +92,7 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   const ev = (await s.call('GET', '/api/events?limit=50', s.cookie)).json.events;
   assert.equal(ev.length, 2);
   const a = ev.find((e) => e.meta?.importName === 'a.mp4');
-  assert.ok(a && a.clip && a.snapshot && a.camName === 'Import USB');
+  assert.ok(a && a.clip && a.snapshot && a.camName === 'Importato');
   assert.equal(a.ts, Date.UTC(2024, 4, 6, 10, 11, 12));
   assert.ok(a.meta.hubEnd > a.ts);
   assert.ok(fs.existsSync(path.join(s.data, 'events', a.clip)));
@@ -112,4 +112,11 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   assert.equal(j.length, 2);
   const q = (await s.call('GET', `/api/events?from=${Date.UTC(2024, 4, 6)}&to=${Date.UTC(2024, 4, 7)}`, s.cookie)).json.events;
   assert.equal(q.length, 1);
+
+  // cambio telecamera: solo per i video importati; telecamera inesistente rifiutata; senza modelli l'analisi intera dà un errore chiaro
+  const ids = ev.map((e) => e.id);
+  assert.equal((await g('/api/events/set-camera', { ids, camId: 'cam_inesistente' })).status, 404);
+  assert.equal((await g('/api/events/set-camera', { ids: [] })).status, 400);
+  assert.equal((await g('/api/events/set-camera', { ids })).json.changed, 2);
+  assert.equal((await g('/api/events/analyze-video', { ids })).status, 409);
 });
