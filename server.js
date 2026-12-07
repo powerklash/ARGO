@@ -1316,6 +1316,7 @@ try {
   console.error(`Certificato HTTPS non utilizzabile (${err.message}): si parte in HTTP`);
 }
 server ??= http.createServer(onRequest);
+server.requestTimeout = 3600_000; // video grandi caricati dall'amministratore (importazione): il limite di Node è 5 minuti per richiesta
 
 // WebSocket verso go2rtc (segnalazione WebRTC + flusso MSE), con le stesse regole del proxy HTTP.
 server.on('upgrade', (req, socket, head) => {

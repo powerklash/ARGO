@@ -123,4 +123,16 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   assert.equal((await g('/api/events/set-camera', { ids: [] })).status, 400);
   assert.equal((await g('/api/events/set-camera', { ids })).json.changed, 2);
   assert.equal((await g('/api/events/analyze-video', { ids })).status, 409);
+
+  // caricamento dal browser (trascinando i file): importato, poi "già importato"; nomi e tipi non validi rifiutati
+  const up = (name, body, extra = {}) => fetch(`${B}/api/admin/import/upload`, { method: 'POST', headers: { Origin: B, Cookie: s.cookie, 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name), 'X-File-Modified': '1700000000000', ...extra }, body });
+  const bytes = fs.readFileSync(path.join(s.disk, 'a.mp4'));
+  const u1 = await up('prova.mp4', bytes);
+  assert.equal(u1.status, 200); assert.equal((await u1.json()).status, 'imported');
+  assert.equal((await (await up('prova.mp4', bytes)).json()).status, 'duplicate');
+  assert.equal((await up('../x.mp4', bytes)).status, 400);
+  assert.equal((await up('note.txt', bytes)).status, 400);
+  assert.equal((await up('rotto.mp4', Buffer.from('non è un video'))).status, 400);
+  assert.equal((await fetch(`${B}/api/admin/import/upload`, { method: 'POST', headers: { Origin: B, 'X-File-Name': 'a.mp4' }, body: bytes })).status, 401);
+  assert.deepEqual(fs.existsSync(path.join(s.data, 'import-tmp')) ? fs.readdirSync(path.join(s.data, 'import-tmp')) : [], []); // niente resti
 });
