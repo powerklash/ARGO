@@ -673,3 +673,5 @@ details.push-muted input[type=search] { width: 100%; margin: 4px 0 8px; }
 .imp-list button.link { background: none; border: 0; padding: 3px 0; color: var(--text); cursor: pointer; text-align: left; }
 .imp-list button.link:hover { text-decoration: underline; }
 fieldset[data-import] progress { width: 100%; }
+.imp-drop { border: 2px dashed var(--border); border-radius: 8px; padding: 22px 14px; margin: 12px 0 8px; text-align: center; color: var(--muted); cursor: pointer; }
+.imp-drop:hover, .imp-drop:focus-visible, .imp-drop.over { border-color: var(--text); color: var(--text); }

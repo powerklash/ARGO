@@ -879,7 +879,7 @@ recognitionRoutes.register(api, { json, readBody, HttpError, getCameras: () => c
 pushRoutes.register(api, { json, readBody, HttpError });
 
 // ----- importazione di video da un disco esterno (lib/routes-import.js) -----
-importRoutes.register(api, { json, readBody, HttpError, byId });
+importRoutes.register(api, { json, readBody, readRaw, HttpError, byId });
 
 // ----- telecamere -----
 api.get('/api/cameras', 'user', ({ res, user, level }) => json(res, 200, cameras.filter((c) => level(c.id) > 0).map((c) => pubFor(user, c))));

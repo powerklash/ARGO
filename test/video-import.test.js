@@ -117,6 +117,25 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   const q = (await s.call('GET', `/api/events?from=${Date.UTC(2024, 4, 6)}&to=${Date.UTC(2024, 4, 7)}`, s.cookie)).json.events;
   assert.equal(q.length, 1);
 
+  // caricamento dal browser: a pezzi, poi diventa un evento; il secondo invio dello stesso file si salta
+  const bytes = fs.readFileSync(path.join(s.disk, 'a.mp4'));
+  const put = (id, offset, body, cookie = s.cookie) => fetch(`${B}/api/admin/import/upload?id=${id}&offset=${offset}`, { method: 'PUT', body, headers: { Origin: B, 'Content-Type': 'application/octet-stream', ...(cookie && { Cookie: cookie }) } });
+  const upload = async (id, name) => {
+    assert.equal((await put(id, 0, bytes.subarray(0, 1000))).status, 200);
+    assert.equal((await put(id, 1000, bytes.subarray(1000))).status, 200);
+    return g('/api/admin/import/upload/finish', { id, name, size: bytes.length, mtime: Date.UTC(2023, 0, 2) });
+  };
+  const uid = 'a'.repeat(32);
+  assert.equal((await put(uid, 0, 'x', '')).status, 401);
+  assert.equal((await put('../../x', 0, 'x')).status, 400);
+  assert.equal((await put(uid, 5, 'x')).status, 400);
+  assert.equal((await upload(uid, 'dal-pc.mp4')).json.imported, true);
+  assert.equal((await upload(uid, 'dal-pc.mp4')).json.already, true);
+  assert.equal((await upload(uid, 'script.sh')).status, 400);
+  assert.deepEqual(fs.readdirSync(path.join(s.data, 'import-tmp')), []);
+  const up = (await s.call('GET', '/api/events?limit=50', s.cookie)).json.events.find((e) => e.meta?.importName === 'dal-pc.mp4');
+  assert.ok(up && up.clip && up.snapshot);
+
   // cambio telecamera: solo per i video importati; telecamera inesistente rifiutata; senza modelli l'analisi intera dà un errore chiaro
   const ids = ev.map((e) => e.id);
   assert.equal((await g('/api/events/set-camera', { ids, camId: 'cam_inesistente' })).status, 404);

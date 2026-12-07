@@ -1,7 +1,7 @@
 // Impostazioni → Importa video da un disco esterno (solo amministratore).
 // Si sceglie un disco montato (vedi "Dischi USB") e una cartella; ogni video diventa un evento come quelli registrati da Argo:
 // ha immagine, anteprima, analisi (persone, volti, veicoli) e compare nella ricerca e nel Registro. I file originali non si toccano.
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { api, el, state, errorText } from './state.js';
 
 const fmtBytes = (b) => (b >= 1e12 ? `${(b / 1e12).toFixed(2)} TB` : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(0, Math.round(b / 1e6))} MB`);
@@ -20,11 +20,17 @@ export function importSection() {
   const prog = el('progress', { max: 1, value: 0, hidden: true });
   const out = el('p', { class: 'note' });
   const errs = el('ul', { class: 'note' });
+  const picker = el('input', { type: 'file', multiple: true, hidden: true, accept: 'video/*,.mp4,.m4v,.mov,.mkv,.avi,.webm,.ts,.mts,.m2ts,.mpg,.mpeg,.3gp,.wmv,.dav' });
+  const drop = el('div', { class: 'imp-drop', tabindex: '0', role: 'button' }, t('imp.drop'));
+  const upProg = el('progress', { max: 1, value: 0, hidden: true });
+  const upOut = el('p', { class: 'note' });
+  const upErrs = el('ul', { class: 'note' });
   const box = el('fieldset', { dataset: { import: '1' } }, el('legend', {}, t('imp.title')), el('p', { class: 'note' }, t('imp.hint')),
     el('div', { class: 'srow-inline' }, place, refreshBtn), where, list,
     el('div', { class: 'srow-inline' }, el('label', {}, t('imp.camera'), ' ', cam)),
-    el('label', {}, rec, ' ', t('imp.recursive')),
-    el('div', { class: 'srow-inline' }, checkBtn, startBtn, cancelBtn), summary, prog, out, errs);
+    el('label', { class: 'check' }, rec, t('imp.recursive')),
+    el('div', { class: 'srow-inline' }, checkBtn, startBtn, cancelBtn), summary, prog, out, errs,
+    drop, picker, upProg, upOut, upErrs);
 
   let dir = '';
   let poll = null;
@@ -82,6 +88,71 @@ export function importSection() {
       try { const s = await api('GET', '/api/admin/import/status'); render(s); if (!s.running) clearInterval(poll); } catch { /* si riprova */ }
     }, 2000);
   };
+
+  // ---------- dal dispositivo: file trascinati o scelti ----------
+  const CHUNK = 8 * 1024 * 1024;
+  const waiting = [];
+  let uploading = false;
+  let total = 0;
+  let count = { imported: 0, skipped: 0, failed: 0 };
+
+  async function send(file, n) {
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const info = () => ({ done: n, total, name: file.name });
+    for (let offset = 0; offset < file.size; offset += CHUNK) {
+      upOut.textContent = t('imp.uploading', { ...info(), pct: Math.floor((offset / file.size) * 100) });
+      upProg.value = offset / file.size;
+      const res = await fetch(`/api/admin/import/upload?id=${id}&offset=${offset}`, {
+        method: 'PUT', headers: { 'X-Lang': getLang(), 'Content-Type': 'application/octet-stream' }, body: file.slice(offset, offset + CHUNK),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+    }
+    upProg.removeAttribute('value');
+    upOut.textContent = t('imp.processing', info());
+    return api('POST', '/api/admin/import/upload/finish', { id, name: file.name, size: file.size, mtime: file.lastModified, camId: cam.value || undefined });
+  }
+
+  async function add(files) {
+    if (!files.length) return;
+    if (!uploading) { total = 0; count = { imported: 0, skipped: 0, failed: 0 }; upErrs.replaceChildren(); }
+    waiting.push(...files);
+    total += files.length;
+    if (uploading) return;
+    uploading = true;
+    upProg.hidden = false;
+    upOut.className = 'note';
+    for (let n = 1; waiting.length; n++) {
+      const file = waiting.shift();
+      try {
+        const r = await send(file, n);
+        count[r.already ? 'skipped' : 'imported']++;
+      } catch (err) {
+        count.failed++;
+        upErrs.append(el('li', {}, `${file.name}: ${errorText(err)}`));
+      }
+    }
+    uploading = false;
+    upProg.hidden = true;
+    upOut.className = count.failed ? 'note err' : 'note ok';
+    upOut.textContent = t('imp.done', count);
+  }
+
+  drop.onclick = () => picker.click();
+  drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picker.click(); } };
+  picker.onchange = () => { add([...picker.files]); picker.value = ''; };
+  // Un file lasciato appena fuori dal riquadro non deve far aprire il video al posto di Argo.
+  box.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    drop.classList.toggle('over', drop.contains(e.target));
+  });
+  box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) drop.classList.remove('over'); });
+  box.addEventListener('drop', (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    drop.classList.remove('over');
+    if (drop.contains(e.target)) add([...e.dataTransfer.files]);
+  });
 
   place.onchange = () => open(place.value);
   refreshBtn.onclick = loadPlaces;
