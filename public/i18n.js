@@ -588,6 +588,8 @@ add({
   'imp.upDone': ['importato', 'imported', 'importé', 'importiert', 'importado'],
   'imp.upDuplicate': ['già importato', 'already imported', 'déjà importé', 'bereits importiert', 'ya importado'],
   'imp.upSkipped': ['saltato', 'skipped', 'ignoré', 'übersprungen', 'omitido'],
+  'ev.redate': ['Data dal nome del file', 'Date from file name', 'Date d’après le nom du fichier', 'Datum aus dem Dateinamen', 'Fecha del nombre del archivo'],
+  'ev.redated': ['Data corretta per {n} video importati. Ricarica l’elenco per vederli al loro posto.', 'Date fixed for {n} imported videos. Reload the list to see them in place.', 'Date corrigée pour {n} vidéos importées. Rechargez la liste pour les voir à leur place.', 'Datum für {n} importierte Videos korrigiert. Lade die Liste neu, um sie am richtigen Platz zu sehen.', 'Fecha corregida para {n} vídeos importados. Recarga la lista para verlos en su sitio.'],
   'usb.refresh': ['Aggiorna elenco', 'Refresh list', 'Actualiser la liste', 'Liste aktualisieren', 'Actualizar lista'],
   'usb.notMounted': ['Non montato', 'Not mounted', 'Non monté', 'Nicht eingehängt', 'Sin montar'],
   'usb.mountedAt': ['Montato in {path}', 'Mounted at {path}', 'Monté dans {path}', 'Eingehängt unter {path}', 'Montado en {path}'],

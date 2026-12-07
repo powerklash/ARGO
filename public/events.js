@@ -489,6 +489,16 @@ function renderBulk() {
         } catch (err) { toast(errorText(err), { kind: 'err' }); }
       },
     }, `🔍 ${t('ev.analyzeVideoSel')}`),
+    el('button', {
+      type: 'button', disabled: selected.size === 0,
+      onclick: async () => {
+        try {
+          const r = await api('POST', '/api/events/redate-imported', { ids: [...selected] });
+          toast(t('ev.redated', { n: r.changed }));
+          if (r.changed) document.dispatchEvent(new CustomEvent('argo:reload-events'));
+        } catch (err) { toast(errorText(err), { kind: 'err' }); }
+      },
+    }, `📅 ${t('ev.redate')}`),
     cameraPicker(() => [...selected], (r) => {
       for (const e of results) if (selected.has(e.id) && e.meta?.source === 'usb-import') { e.camId = r.camId; e.camName = r.camName; }
       renderResults();

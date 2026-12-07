@@ -41,7 +41,7 @@ function build() {
   muted = true;
   const fromIn = el('input', { type: 'datetime-local' });
   const toIn = el('input', { type: 'datetime-local' });
-  const camSel = el('select', {}, new Option(t('ev.allCams'), ''), ...state.cameras.map((c) => new Option(c.name, c.id)));
+  const camSel = el('select', {}, new Option(t('ev.allCams'), ''), ...state.cameras.map((c) => new Option(c.name, c.id)), ...(state.me?.role === 'admin' ? [new Option(t('src.imported'), 'cam_0000c0de')] : []));
   const apply = () => {
     const a = new Date(fromIn.value).getTime(), b = new Date(toIn.value).getTime();
     if (!(b > a)) { toast(t('tl.badRange'), { kind: 'err' }); return; }

@@ -135,4 +135,17 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   assert.equal((await up('rotto.mp4', Buffer.from('non è un video'))).status, 400);
   assert.equal((await fetch(`${B}/api/admin/import/upload`, { method: 'POST', headers: { Origin: B, 'X-File-Name': 'a.mp4' }, body: bytes })).status, 401);
   assert.deepEqual(fs.existsSync(path.join(s.data, 'import-tmp')) ? fs.readdirSync(path.join(s.data, 'import-tmp')) : [], []); // niente resti
+
+  // la data si ricava anche dal nome del file; in Timeline l'amministratore vede i video senza telecamera
+  const named = await up('VID_20240301_081805.mkv', fs.readFileSync(path.join(s.disk, 'sub', 'b.mkv')));
+  assert.equal((await named.json()).status, 'imported');
+  const want = new Date(2024, 2, 1, 8, 18, 5).getTime();
+  const all = (await s.call('GET', '/api/events?limit=50', s.cookie)).json.events;
+  const ne = all.find((e) => e.meta?.importName === 'VID_20240301_081805.mkv');
+  assert.equal(ne.ts, want);
+  const tl = (await s.call('GET', `/api/events/timeline?from=${want - 1000}&to=${want + 1000}`, s.cookie)).json.clips;
+  assert.equal(tl.length, 1);
+  // rimette la data dal nome ai video già importati con la data del file
+  const old = all.find((e) => e.meta?.importName === 'b.mkv');
+  assert.equal((await g('/api/events/redate-imported', { ids: [old.id, ne.id] })).json.changed, 0); // b.mkv non ha data nel nome
 });
