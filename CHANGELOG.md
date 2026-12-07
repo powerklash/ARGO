@@ -4,6 +4,10 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Fixed
+- Activity log: the Node.js "ExperimentalWarning: SQLite is an experimental feature" message (and its "Use `node --trace-warnings`" line) no longer shows up as an error at every restart. It came from the child process that computes the boxes around people and vehicles in event clips, whose output was copied into the log as errors; the child now starts with the warning disabled and Node warnings are filtered out of its output.
+- A snapshot that could not be taken for an event ("timed out") is now a warning, not an error: the event is saved anyway, only without the picture.
+
 ### Changed
 - Settings → Notifications: the "Do not notify me about these recognised subjects" list is now a collapsible section (closed by default, shows how many are muted) with a search box, so it stays manageable with many faces.
 
