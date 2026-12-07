@@ -667,3 +667,9 @@ details.push-muted > summary { cursor: pointer; margin-bottom: 6px; }
 details.push-muted input[type=search] { width: 100%; margin: 4px 0 8px; }
 .push-muted-list { max-height: 240px; overflow-y: auto; }
 .push-muted-list label[hidden], details.push-muted p[hidden] { display: none; }
+
+/* Importa video da disco esterno (Impostazioni) */
+.imp-list { max-height: 220px; overflow: auto; margin: 6px 0; }
+.imp-list button.link { background: none; border: 0; padding: 3px 0; color: var(--text); cursor: pointer; text-align: left; }
+.imp-list button.link:hover { text-decoration: underline; }
+fieldset[data-import] progress { width: 100%; }

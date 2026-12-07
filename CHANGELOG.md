@@ -4,6 +4,9 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Added
+- Settings → Import videos from an external drive (administrator, `lib/video-import.js`): pick a mounted drive (see "USB drives", or any folder under `/mnt`, `/media`, `/srv`), a folder and optionally a camera, check how many videos are new, and import. Every video becomes an event like those Argo records: it is copied into Argo's data folder (MP4/MOV as they are, other formats converted to MP4), gets a snapshot and a light preview, goes through the same analysis (people, faces, vehicles, boxes in the clip) and shows up in search, the activity log and the Timeline. The event date is the recording date stored in the video (`creation_time`), otherwise the file date. Files on the drive are never changed, symbolic links are not followed, a file already imported (same path, size and date) is skipped on later runs, and the import stops when free space gets low. Without a camera the videos go to an "Import USB" source that only administrators see. Limits: 5000 files per run, 8 GB per file.
+
 ### Fixed
 - Activity log: the Node.js "ExperimentalWarning: SQLite is an experimental feature" message (and its "Use `node --trace-warnings`" line) no longer shows up as an error at every restart. It came from the child process that computes the boxes around people and vehicles in event clips, whose output was copied into the log as errors; the child now starts with the warning disabled and Node warnings are filtered out of its output.
 - A snapshot that could not be taken for an event ("timed out") is now a warning, not an error: the event is saved anyway, only without the picture.

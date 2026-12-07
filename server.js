@@ -29,6 +29,7 @@ import { usage } from './lib/usage.js';
 import { describeError } from './lib/api-errors.js';
 import * as recognitionRoutes from './lib/routes-events.js';
 import * as pushRoutes from './lib/routes-push.js';
+import * as importRoutes from './lib/routes-import.js';
 import * as notify from './lib/notify.js';
 import { safeRel, parseRange } from './lib/http-files.js';
 import * as hazardLearn from './lib/hazard-learn.js';
@@ -876,6 +877,9 @@ recognitionRoutes.register(api, { json, readBody, HttpError, getCameras: () => c
 
 // ----- notifiche push (lib/routes-push.js) -----
 pushRoutes.register(api, { json, readBody, HttpError });
+
+// ----- importazione di video da un disco esterno (lib/routes-import.js) -----
+importRoutes.register(api, { json, readBody, HttpError, byId });
 
 // ----- telecamere -----
 api.get('/api/cameras', 'user', ({ res, user, level }) => json(res, 200, cameras.filter((c) => level(c.id) > 0).map((c) => pubFor(user, c))));
