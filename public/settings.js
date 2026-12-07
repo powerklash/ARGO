@@ -5,6 +5,7 @@ import { t, LANGS, getLang, setLang } from './i18n.js';
 import { state, $, api, el, toast, pref, errorText, isAdmin } from './state.js';
 import { networkSection, networkPending } from './network.js';
 import { usbSection } from './usb.js';
+import { importSection } from './import.js';
 import { pushSection } from './push.js';
 
 const FLASH_KINDS = ['person', 'vehicle', 'pet', 'face', 'package', 'motion'];
@@ -715,6 +716,9 @@ async function build() {
 
   // Dischi USB collegati al computer (da montare per l'archivio e la copia di sicurezza)
   body.append(usbSection());
+
+  // Importa video da un disco esterno (diventano eventi, con analisi e ricerca)
+  body.append(importSection());
 
   // Archivio di rete degli eventi
   body.append(archiveSection());

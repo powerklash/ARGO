@@ -29,6 +29,7 @@ import { usage } from './lib/usage.js';
 import { describeError } from './lib/api-errors.js';
 import * as recognitionRoutes from './lib/routes-events.js';
 import * as pushRoutes from './lib/routes-push.js';
+import * as importRoutes from './lib/routes-import.js';
 import * as notify from './lib/notify.js';
 import { safeRel, parseRange } from './lib/http-files.js';
 import * as hazardLearn from './lib/hazard-learn.js';
@@ -877,6 +878,9 @@ recognitionRoutes.register(api, { json, readBody, HttpError, getCameras: () => c
 // ----- notifiche push (lib/routes-push.js) -----
 pushRoutes.register(api, { json, readBody, HttpError });
 
+// ----- importazione di video da un disco esterno (lib/routes-import.js) -----
+importRoutes.register(api, { json, readBody, HttpError, byId });
+
 // ----- telecamere -----
 api.get('/api/cameras', 'user', ({ res, user, level }) => json(res, 200, cameras.filter((c) => level(c.id) > 0).map((c) => pubFor(user, c))));
 api.put('/api/cameras/order', 'admin', async ({ req, res }) => { // prima di /api/cameras/:id
@@ -1312,6 +1316,7 @@ try {
   console.error(`Certificato HTTPS non utilizzabile (${err.message}): si parte in HTTP`);
 }
 server ??= http.createServer(onRequest);
+server.requestTimeout = 3600_000; // video grandi caricati dall'amministratore (importazione): il limite di Node è 5 minuti per richiesta
 
 // WebSocket verso go2rtc (segnalazione WebRTC + flusso MSE), con le stesse regole del proxy HTTP.
 server.on('upgrade', (req, socket, head) => {

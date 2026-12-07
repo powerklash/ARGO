@@ -6,8 +6,11 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ### Added
 - Battery Eufy cameras (e.g. SoloCam): the clip of a push event is now downloaded from the camera's internal storage (the camera wakes up for the download, over local P2P via `tools/eufy-login/download.mjs`), converted to mp4 without re-encoding and shown in the event; when the notification's thumbnail cannot be decoded, the event image is taken from the clip. Needs the file path that Eufy sends in one of the two notifications of each event. Turned off with the existing clip length set to 0. Not tested on a real camera yet.
+- Settings → Import videos from an external drive (administrator, `lib/video-import.js`): pick a mounted drive (see "USB drives", or any folder under `/mnt`, `/media`, `/srv`), a folder and optionally a camera, check how many videos are new, and import. Every video becomes an event like those Argo records: it is copied into Argo's data folder (MP4/MOV as they are, other formats converted to MP4), gets a snapshot and a light preview, goes through the same analysis (people, faces, vehicles, boxes in the clip) and shows up in search, the activity log and the Timeline. The event date is the recording date stored in the video (`creation_time`), otherwise a date and time found in the file name (`20240301081805`, `VID_20240301_081805`, `2024-03-01_08-18-05`), otherwise the file date; the events selection has "Date from file name" to fix videos already imported with the file date. Files on the drive are never changed, symbolic links are not followed, a file already imported (same path, size and date) is skipped on later runs, and the import stops when free space gets low. Without a camera the videos go to an "Importato" (imported) source that only administrators see; imported events carry an "Imported" tag, and in the events list administrators can select them and move them to an existing camera (so videos from the same area line up), or ask for a whole-video analysis (frames sampled along the whole video, about one every 5 s, up to 40: people and faces, animals, vehicles type/colour/ID, boxes in the clip). Limits: 5000 files per run, 8 GB per file. A drop box in the same section also imports one or more videos dragged from the computer that runs the browser (or picked with a click): they are uploaded one at a time (`POST /api/admin/import/upload`, up to 60 minutes per file), go through the same steps and are skipped if already imported (name, size and date).
 
 ### Fixed
+- Timeline: videos imported without a camera ("Importato") now show up for the administrator (they were missing because Timeline only listed real cameras).
+- Videos imported from an external drive are never removed by the automatic clean-up of old events (they carry the date they were shot, often years ago, so the retention period deleted them at the next restart or daily run); delete them by hand.
 - Activity log: the Node.js "ExperimentalWarning: SQLite is an experimental feature" message (and its "Use `node --trace-warnings`" line) no longer shows up as an error at every restart. It came from the child process that computes the boxes around people and vehicles in event clips, whose output was copied into the log as errors; the child now starts with the warning disabled and Node warnings are filtered out of its output.
 - A snapshot that could not be taken for an event ("timed out") is now a warning, not an error: the event is saved anyway, only without the picture.
 
@@ -76,6 +79,8 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - `install.sh` verifies the SHA-256 checksum of the go2rtc download.
 
 ### Fixed
+- Timeline: videos imported without a camera ("Importato") now show up for the administrator (they were missing because Timeline only listed real cameras).
+- Videos imported from an external drive are never removed by the automatic clean-up of old events (they carry the date they were shot, often years ago, so the retention period deleted them at the next restart or daily run); delete them by hand.
 - The "original from the hub" download returned the event data instead of the video.
 - A request on an unknown sub-path of a camera could update or delete the camera (administrators only).
 - The hour filter in the event search now works correctly with paging.
@@ -117,6 +122,8 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - Animals can be merged across species (for example a dog recognised once as a cat).
 
 ### Fixed
+- Timeline: videos imported without a camera ("Importato") now show up for the administrator (they were missing because Timeline only listed real cameras).
+- Videos imported from an external drive are never removed by the automatic clean-up of old events (they carry the date they were shot, often years ago, so the retention period deleted them at the next restart or daily run); delete them by hand.
 - Live streams that stop advancing are reopened automatically.
 - False fire/flood alarms no longer create permanent blind zones: they expire and can be forgotten.
 - Registered subjects missing from the *Merge with* list.

@@ -21,7 +21,9 @@ test('cartella di archivio: spazio libero e totale, e avviso se sta sullo stesso
     assert.ok(d.total > 0 && d.free > 0 && d.free <= d.total, JSON.stringify(d));
     assert.equal(typeof d.separate, 'boolean');
     const u = archive.usage();
-    assert.deepEqual(u.archiveDisk, d);
+    // lo spazio libero cambia fra le due letture se altre prove scrivono sul disco nel frattempo: si confronta con tolleranza
+    assert.deepEqual({ ...u.archiveDisk, free: 0 }, { ...d, free: 0 });
+    assert.ok(Math.abs(u.archiveDisk.free - d.free) < 1024 ** 3, 'spazio libero cambiato troppo fra le due letture');
     assert.ok(u.archiveDaysLeft === null || u.archiveDaysLeft >= 0);
 
     archive.setConfig({ driver: 'folder', target: path.join(target, 'non-esiste'), dir: 'cam-app' });
