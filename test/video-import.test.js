@@ -53,7 +53,11 @@ async function start() {
 
 test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installato' }, async (t) => {
   const s = await start();
-  t.after(() => { s.srv.kill('SIGKILL'); fs.rmSync(s.tmp, { recursive: true, force: true }); });
+  t.after(async () => {
+    s.srv.kill('SIGKILL');
+    await sleep(500); // su Windows i file restano bloccati finché il processo non è finito
+    try { fs.rmSync(s.tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* cartella temporanea: la pulizia non deve far fallire la prova */ }
+  });
   const g = (u, b) => s.call(b === undefined ? 'GET' : 'POST', u, s.cookie, b);
 
   // senza accesso: niente
