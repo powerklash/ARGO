@@ -3,7 +3,7 @@
 // Scrive il video grezzo (H.264 o H.265) nel file di uscita; a Argo, su stdout, righe "@@DL {json}" con lo stato.
 // Usa la sessione Eufy già salvata (come push.mjs) e il protocollo P2P della libreria eufy-security-client.
 // Uscita: 0 = filmato scritto, 2 = serve rifare l'accesso Eufy, 1 = altro errore. Non stampa segreti né percorsi.
-import { HTTPApi, Station, Device } from 'eufy-security-client';
+import { HTTPApi, Station, Device, Camera, SoloCamera } from 'eufy-security-client';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,13 +34,15 @@ async function run() {
   api.on('captcha request', () => finish(2, 'Eufy chiede un captcha'));
   api.on('tfa request', () => finish(2, 'Eufy chiede un codice di verifica'));
   await api.refreshAllData();
-  const rawStation = api.getStations()[job.stationSn];
+  const rawStation = api.getHubs()[job.stationSn];
   const rawDevice = api.getDevices()[job.deviceSn];
   if (!rawStation || !rawDevice) return finish(1, 'telecamera non trovata nell’account Eufy');
   out({ t: 'step', step: 'account' });
 
   const station = await Station.getInstance(api, rawStation, undefined, undefined, false);
-  const device = await Device.getInstance(api, rawDevice, false);
+  station.initialize();
+  const device = await (Device.isSoloCameras(rawDevice.device_type) ? SoloCamera : Camera).getInstance(api, rawDevice, {});
+  if (!device.hasCommand('deviceStartDownload')) return finish(1, `la libreria Eufy non prevede il download per questo modello (tipo ${rawDevice.device_type})`);
   let bytes = 0;
   const file = fs.createWriteStream(target);
   let codec = '';
