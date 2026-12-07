@@ -48,6 +48,8 @@ add({
     'Betrifft ein Ereignis nur stummgeschaltete Personen oder Objekte, erhalten Sie keine Benachrichtigung; ist auch ein Unbekannter oder nicht Stummgeschalteter dabei, schon.',
     'Si un evento solo tiene sujetos silenciados no recibes la notificación; si hay también alguien desconocido o no silenciado, sí.',
   ],
+  'push.mutedSearch': ['Cerca un soggetto…', 'Search a subject…', 'Rechercher un sujet…', 'Person oder Objekt suchen…', 'Buscar un sujeto…'],
+  'push.mutedNoMatch': ['Nessun soggetto trovato.', 'No subject found.', 'Aucun sujet trouvé.', 'Nichts gefunden.', 'Ningún sujeto encontrado.'],
   'push.mutedNone': [
     'Nessun soggetto con un nome: dai un nome a persone, animali e veicoli dalla finestra Eventi.',
     'No named subjects yet: name people, pets and vehicles in the Events window.',
