@@ -7,6 +7,11 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ### Added
 - Smart search in the activity log: a search box at the top of the banner that understands a free phrase, entirely locally (no language model, no external service), in Italian, English, French, German and Spanish. It recognises cameras by name ("gate"), event kinds and subjects (person, vehicle and its type or colour, pet, package, doorbell, fire, flood), recognised people by name (administrator only), plates, system alerts ("alerts", "battery", "offline", "disk space", "backup", "certificate", "errors"), and time references ("yesterday", "last 3 days", "15/01/2025", "after 18", "between 8 and 12", "evening"). Examples: "gate person yesterday", "white car after 18", "battery". The recognised criteria are shown as chips under the box; a phrase with nothing recognisable says so instead of listing everything. `GET /api/journal?q=...` applies the same visibility rules as the plain log.
 
+### Fixed
+- Activity log: the Node.js "ExperimentalWarning: SQLite is an experimental feature" message (and its "Use `node --trace-warnings`" line) no longer shows up as an error at every restart. It came from the child process that computes the boxes around people and vehicles in event clips, whose output was copied into the log as errors; the child now starts with the warning disabled and Node warnings are filtered out of its output.
+- A snapshot that could not be taken for an event ("timed out") is now a warning, not an error: the event is saved anyway, only without the picture.
+
+
 ### Changed
 - Settings → Notifications: the "Do not notify me about these recognised subjects" list is now a collapsible section (closed by default, shows how many are muted) with a search box, so it stays manageable with many faces.
 
