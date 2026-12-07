@@ -75,6 +75,27 @@ const check = (label, checked) => {
   return { input, node: el('label', { class: 'check' }, input, el('span', {}, label)) };
 };
 
+/** Soggetti da non segnalare: sezione richiudibile con ricerca, perché con molti volti la lista diventa lunga. */
+function mutedSection(muted) {
+  const count = el('span', { class: 'note' });
+  const summary = el('summary', {}, el('strong', {}, t('push.muted')), ' ', count);
+  const box = el('details', { class: 'push-muted' }, summary, el('p', { class: 'note' }, t(muted.length ? 'push.mutedHint' : 'push.mutedNone')));
+  const refresh = () => { count.textContent = muted.length ? `(${muted.filter((m) => m.input.checked).length}/${muted.length})` : ''; };
+  refresh();
+  if (!muted.length) return box;
+  const none = el('p', { class: 'note', hidden: true }, t('push.mutedNoMatch'));
+  const q = el('input', { type: 'search', placeholder: t('push.mutedSearch'), autocomplete: 'off', spellcheck: false, maxLength: 60 });
+  q.addEventListener('input', () => {
+    const needle = q.value.trim().toLocaleLowerCase();
+    let shown = 0;
+    for (const m of muted) { const hit = !needle || m.node.textContent.toLocaleLowerCase().includes(needle); m.node.hidden = !hit; if (hit) shown++; }
+    none.hidden = shown > 0;
+  });
+  for (const m of muted) m.input.addEventListener('change', refresh);
+  box.append(q, el('div', { class: 'checks push-muted-list' }, muted.map((m) => m.node)), none);
+  return box;
+}
+
 /** Le scelte di questo dispositivo, con i soggetti con un nome (solo amministratore). */
 function prefsForm(prefs, onChange, subjects) {
   const admin = isAdmin();
@@ -92,8 +113,7 @@ function prefsForm(prefs, onChange, subjects) {
     el('h4', {}, t('push.alerts')), el('div', { class: 'checks' }, Object.values(alerts).map((a) => a.node)),
   ];
   if (admin) {
-    nodes.push(el('h4', {}, t('push.muted')), el('p', { class: 'note' }, t(muted.length ? 'push.mutedHint' : 'push.mutedNone')));
-    if (muted.length) nodes.push(el('div', { class: 'checks' }, muted.map((m) => m.node)));
+    nodes.push(mutedSection(muted));
   }
   return {
     nodes,

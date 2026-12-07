@@ -9,6 +9,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ### Changed
 - Eufy push notifications: the log now records the shape of the data that could allow downloading the clip from a battery camera (field names, file path pattern with digits and letters masked, cipher id, storage type), and the first 24 bytes of a thumbnail that cannot be decoded (new `v8_eufysecurity:` format). No values or secrets are logged.
+- Settings → Notifications: the "Do not notify me about these recognised subjects" list is now a collapsible section (closed by default, shows how many are muted) with a search box, so it stays manageable with many faces.
 
 ### Security
 - `install.sh` (installation and `--update`) now sets the permissions of `/opt/cam-app`: owned by root, directories 755, files 644 (executable only where needed: `bin/go2rtc` and the scripts in `deploy/`), nothing writable by group or others. Packages prepared on Windows arrive with wide permissions (for example `lib` 777, `server.js` 666), which would let the service user change its own code. The service writes only in `/var/lib/cam-app`.

@@ -660,3 +660,10 @@ button.j-row.link .tx { text-decoration: underline; text-decoration-color: #fff3
   #j-badge { transform: none; }
   #j-box { width: calc(100vw - 12px); max-height: 60vh; margin: 0 6px; }
 }
+
+/* Notifiche push: soggetti da non segnalare (richiudibile, con ricerca) */
+details.push-muted { margin: 12px 0; }
+details.push-muted > summary { cursor: pointer; margin-bottom: 6px; }
+details.push-muted input[type=search] { width: 100%; margin: 4px 0 8px; }
+.push-muted-list { max-height: 240px; overflow-y: auto; }
+.push-muted-list label[hidden], details.push-muted p[hidden] { display: none; }
