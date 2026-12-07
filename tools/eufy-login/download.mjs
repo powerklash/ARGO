@@ -33,6 +33,7 @@ async function run() {
   if (session.tokenExpiration) api.setTokenExpiration(new Date(session.tokenExpiration));
   api.on('captcha request', () => finish(2, 'Eufy chiede un captcha'));
   api.on('tfa request', () => finish(2, 'Eufy chiede un codice di verifica'));
+  api.connected = true; // con una sessione già salvata la libreria non sa di essere collegata e restituirebbe elenchi vuoti senza errori
   let closed = false;
   api.on('close', () => { closed = true; }); // la libreria lo emette quando non riesce a decifrare le risposte o il token non vale più
   await api.refreshAllData();
