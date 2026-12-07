@@ -33,10 +33,16 @@ async function run() {
   if (session.tokenExpiration) api.setTokenExpiration(new Date(session.tokenExpiration));
   api.on('captcha request', () => finish(2, 'Eufy chiede un captcha'));
   api.on('tfa request', () => finish(2, 'Eufy chiede un codice di verifica'));
+  let closed = false;
+  api.on('close', () => { closed = true; }); // la libreria lo emette quando non riesce a decifrare le risposte o il token non vale più
   await api.refreshAllData();
   const rawStation = api.getHubs()[job.stationSn];
   const rawDevice = api.getDevices()[job.deviceSn];
-  if (!rawStation || !rawDevice) return finish(1, 'telecamera non trovata nell’account Eufy');
+  if (!rawStation || !rawDevice) {
+    // Diagnostica senza segreti: quanti elementi ha restituito l'account e gli ultimi 4 caratteri dei seriali.
+    const tail = (o) => Object.keys(o || {}).map((k) => k.slice(-4)).join(',');
+    return finish(1, `telecamera non trovata nell’account Eufy (stazioni ${Object.keys(api.getHubs() || {}).length} [${tail(api.getHubs())}], dispositivi ${Object.keys(api.getDevices() || {}).length} [${tail(api.getDevices())}], cercati …${job.stationSn.slice(-4)} e …${job.deviceSn.slice(-4)}${closed ? ', la libreria ha chiuso la sessione (risposte non decifrabili o token non valido)' : ''})`);
+  }
   out({ t: 'step', step: 'account' });
 
   const station = await Station.getInstance(api, rawStation, undefined, undefined, false);
