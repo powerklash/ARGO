@@ -732,6 +732,14 @@ async function loadPeople(kind = 'people') {
       el('span', {}, t('people.similar', { name: p.suggestName || `${t('people.unknown')} #${p.suggestId}`, n: Math.min(99, Math.round(((p.suggestSim || 0) / thrOf) * 100)) })),
       el('button', { type: 'button', class: 'primary', onclick: async () => { await api('POST', `/api/persons/${p.id}/suggestion`, { accept: true }); loadPeople(kind); } }, t('people.sameYes')),
       el('button', { type: 'button', onclick: async () => { await api('POST', `/api/persons/${p.id}/suggestion`, { accept: false }); loadPeople(kind); } }, t('people.sameNo')));
+    // Auto riconoscimento (solo persone con nome): disponibile con abbastanza immagini confermate.
+    const autoMin = p.autoMin || 8;
+    const autoOk = groupOf(p) === 'people' && !!p.name && p.faces >= autoMin;
+    const auto = groupOf(p) === 'people' && p.name && el('label', { class: 'auto-rec', title: t('people.autoHint', { min: autoMin }) },
+      el('input', { type: 'checkbox', checked: !!p.autoRecognize && autoOk, disabled: !autoOk, onchange: async (e) => {
+        try { await api('POST', `/api/persons/${p.id}/auto`, { on: e.target.checked }); loadPeople(kind); } catch (err) { e.target.checked = !e.target.checked; toast(errorText(err), { kind: 'err' }); }
+      } }),
+      el('span', {}, autoOk ? t('people.auto') : t('people.autoNeed', { min: autoMin, n: p.faces })));
     // Immagini imparate da questo soggetto: da qui si tolgono o si spostano quelle assegnate per errore.
     const samples = el('div', { class: 'samples', hidden: true });
     const loadSamples = async () => {
@@ -761,7 +769,7 @@ async function loadPeople(kind = 'people') {
     if (openSamples.has(p.id)) { samples.hidden = false; loadSamples(); } // dopo un aggiornamento della lista, le immagini già aperte restano aperte
     return el('div', { class: `person ${knownClass(p)}` },
       p.crop ? el('img', { src: `/media/${p.crop}`, alt: '', onclick: () => showImage(p.crop) }) : noThumb(p),
-      el('div', { class: 'pinfo' }, name, similar,
+      el('div', { class: 'pinfo' }, name, similar, auto,
         el('span', { class: 'note' }, `${t(kind === 'people' ? 'people.faces' : 'people.images', { n: p.faces })} · ${t('people.events', { n: p.events })}`),
         el('div', { class: 'row' },
           el('button', { type: 'button', onclick: async () => { await api('PUT', `/api/persons/${p.id}`, { name: name.value }); loadPeople(kind); } }, t('people.rename')),

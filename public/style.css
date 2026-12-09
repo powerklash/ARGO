@@ -711,3 +711,5 @@ input[type=file][hidden] { display: none; }
 .person.reg.focus { outline: 2px solid #4caf50; }
 .person.simto { outline: 1px solid #7a6a30; }
 .person .simbadge { grid-column: 1 / -1; font-size: 12px; color: #e8d38a; }
+.person .auto-rec { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted, #aab); }
+.person .auto-rec input { width: auto; margin: 0; }
