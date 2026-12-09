@@ -299,6 +299,7 @@ dialog label.radio input { width: auto; margin: 0; }
 @media (hover: none) { .tile .tools { opacity: 1; } }
 
 /* ---------- avvisi ---------- */
+#toasts[popover] { inset: auto auto 12px 12px; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; }
 #toasts { position: fixed; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: min(420px, 90vw); }
 .toast { background: #222833; border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 16px #0009; }
 .toast.err { border-left-color: var(--danger); }
