@@ -236,8 +236,9 @@ let focusCam = null;
 const openSamples = new Set(); // soggetti con l'elenco delle immagini aperto
 let live = null; // aggiornamento della lista all'arrivo di un nuovo evento
 
-function chipText(c) {
+export function chipText(c) {
   switch (c.k) {
+    case 'alert': return c.v === '*' ? t('j.f.alerts') : t(`al.${c.v}`);
     case 'date': return new Date(`${c.v}T00:00:00`).toLocaleDateString(getLang(), { dateStyle: 'long' });
     case 'rel': return t(`rel.${c.v}`);
     case 'last': return c.v >= 24 && c.v % 24 === 0 ? t('last.days', { n: c.v / 24 }) : t('last.hours', { n: c.v });
