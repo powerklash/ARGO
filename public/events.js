@@ -494,7 +494,7 @@ function renderBulk() {
       type: 'button', disabled: selected.size === 0,
       onclick: async () => {
         try {
-          const r = await api('POST', '/api/events/redate-imported', { ids: [...selected] });
+          const r = await api('POST', '/api/events/redate-imported', { ids: [...selected], tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
           toast(t('ev.redated', { n: r.changed }));
           if (r.changed) document.dispatchEvent(new CustomEvent('argo:reload-events'));
         } catch (err) { toast(errorText(err), { kind: 'err' }); }

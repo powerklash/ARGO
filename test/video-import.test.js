@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+process.env.DATA_DIR ||= fs.mkdtempSync(path.join(os.tmpdir(), 'argo-vi-unit-'));
+const { dateFromName } = await import('../lib/video-import.js');
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = 10400 + Math.floor(Math.random() * 300) * 2;
@@ -18,6 +20,16 @@ function makeVideo(file, extra = []) {
   const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=10:duration=3', '-pix_fmt', 'yuv420p', ...extra, file]);
   assert.equal(r.status, 0, String(r.stderr));
 }
+
+test('data dal nome del file: letta nel fuso indicato, anche con l\'ora legale', () => {
+  assert.equal(dateFromName('20240301081805.mp4', 'Europe/Rome'), Date.UTC(2024, 2, 1, 7, 18, 5));  // CET, UTC+1
+  assert.equal(dateFromName('VID_20240701_120000.mp4', 'Europe/Rome'), Date.UTC(2024, 6, 1, 10, 0, 0)); // CEST, UTC+2
+  assert.equal(dateFromName('2024-03-01_08-18-05.mkv', 'UTC'), Date.UTC(2024, 2, 1, 8, 18, 5));
+  assert.equal(dateFromName('20240331023000.mp4', 'Europe/Rome') > 0, true);                          // ora inesistente (cambio ora): non si rompe
+  assert.equal(dateFromName('20240301081805.mp4', 'Non/Esiste'), new Date(2024, 2, 1, 8, 18, 5).getTime()); // fuso non valido: ora del computer
+  assert.equal(dateFromName('20240231081805.mp4', 'UTC'), 0);                                         // 31 febbraio
+  assert.equal(dateFromName('IMG_1234.mp4', 'UTC'), 0);
+});
 
 async function start() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'argo-imp-'));
@@ -148,4 +160,14 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   // rimette la data dal nome ai video già importati con la data del file
   const old = all.find((e) => e.meta?.importName === 'b.mkv');
   assert.equal((await g('/api/events/redate-imported', { ids: [old.id, ne.id] })).json.changed, 0); // b.mkv non ha data nel nome
+
+  // correzione delle date nel fuso del browser: un video preso come UTC si sposta all'ora italiana
+  const utc = await up('20240302081805.mkv', fs.readFileSync(path.join(s.disk, 'sub', 'b.mkv')), { 'X-Time-Zone': 'UTC' });
+  assert.equal((await utc.json()).status, 'imported');
+  const e1 = (await s.call('GET', '/api/events?limit=50', s.cookie)).json.events.find((e) => e.meta?.importName === '20240302081805.mkv');
+  assert.equal(e1.ts, Date.UTC(2024, 2, 2, 8, 18, 5));
+  assert.equal((await g('/api/events/redate-imported', { ids: [e1.id], tz: 'Europe/Rome' })).json.changed, 1);
+  const e2 = (await s.call('GET', `/api/events/${e1.id}`, s.cookie)).json;
+  assert.equal(e2.ts, Date.UTC(2024, 2, 2, 7, 18, 5));
+  assert.ok(e2.meta.hubEnd > e2.ts);
 });
