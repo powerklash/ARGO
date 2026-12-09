@@ -19,6 +19,15 @@ const eufyKDF = (secret) => { // identico a eufyKDF di eufy-security-client
 const toBuf = (s) => (/^[0-9a-f]{64}$/i.test(s) ? Buffer.from(s, 'hex') : Buffer.from(s, 'base64'));
 
 /** Prova a ottenere una chiave NodeRSA da una chiave DER (PKCS#8 o PKCS#1) o da una busta ECIES. Restituisce { key, how } o { key: null, how }. */
+/** Descrive la forma di un testo senza rivelarne il contenuto: etichetta PEM, righe, tipi di caratteri e primi 4 caratteri base64 (solo il prefisso del formato). */
+export function describeShape(text) {
+  const t = String(text ?? '');
+  const label = /^-----BEGIN ([A-Z0-9 ]+)-----/.exec(t.trim())?.[1] ?? null;
+  const body = t.replace(/-----[^-]+-----|\s/g, '');
+  const cls = [/[A-Z]/.test(body) && 'A-Z', /[a-z]/.test(body) && 'a-z', /[0-9]/.test(body) && '0-9', /[+/]/.test(body) && '+/', /[-_]/.test(body) && '-_', /=/.test(body) && '=', /[^A-Za-z0-9+/=_-]/.test(body) && 'altri'].filter(Boolean).join('');
+  return `etichetta ${label ?? 'nessuna'}, ${t.length} car., ${t.split('\n').length} righe, corpo ${body.length} car. [${cls}], inizio ${label ? body.slice(0, 4) : 'n/d'}`;
+}
+
 export function readClipKey(cipher) {
   const pem = String(cipher?.private_key ?? '');
   const der = Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ''), 'base64');
@@ -33,10 +42,11 @@ export function readClipKey(cipher) {
     }
     return null;
   };
-  const direct = rsaFrom(der);
+  const direct = rsaFrom(der) ?? rsaFrom(Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ''), 'base64url'));
   if (direct) return { key: direct.k, how: `RSA diretta (${direct.fmt})` };
 
   const eccHex = String(cipher?.ecc_private_key ?? '');
+  const shape = `forma: ${describeShape(pem)}; ecc: ${describeShape(eccHex).replace(/etichetta [^,]+, /, '')}`;
   if (!eccHex) return { key: null, how: `non RSA e senza chiave ellittica (primi byte ${der.subarray(0, 2).toString('hex')}, ${der.length} byte)` };
   const notes = [];
   for (const off of [0, 1]) {
@@ -62,5 +72,5 @@ export function readClipKey(cipher) {
       }
     }
   }
-  return { key: null, how: `non leggibile (${der.length} byte, primi byte ${der.subarray(0, 2).toString('hex')}; prove: ${notes.join(' ')})` };
+  return { key: null, how: `non leggibile (${der.length} byte, primi byte ${der.subarray(0, 2).toString('hex')}; prove: ${notes.join(' ')}; ${shape})` };
 }
