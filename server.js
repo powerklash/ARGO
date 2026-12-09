@@ -25,6 +25,7 @@ import * as db from './lib/db.js';
 import * as recognition from './lib/recognition.js';
 import * as eufyPush from './lib/eufy-push.js';
 import { cleanSkipKinds } from './lib/record-policy.js';
+import { cleanNotify } from './lib/cam-notify.js';
 import { usage } from './lib/usage.js';
 import { describeError } from './lib/api-errors.js';
 import * as recognitionRoutes from './lib/routes-events.js';
@@ -118,7 +119,7 @@ function pubFor(user, cam) {
   }
   return {
     id: cam.id, name: cam.name, brand: cam.brand, battery: cam.battery === true, wakeLimit: cam.wakeLimit ?? null,
-    alerts: cam.alerts !== false, params: {}, ...live,
+    alerts: cam.alerts !== false, notify: cam.notify || {}, params: {}, ...live,
     // Icone Home Assistant: senza il nome dell'entità, solo ciò che serve a disegnarle. Quelle riservate agli
     // amministratori (serrature, cancelli…) si vedono ma non si comandano.
     ha: (cam.ha || []).map((h, i) => ({ i, label: h.label, icon: h.icon, path: mdi.pathOf(h.icon), control: haLib.canControl(h.entity) && !haLib.needsAdmin(h), kind: haLib.controlKind(h.entity) })),
@@ -418,6 +419,8 @@ function cameraFromInput(body, previous) {
   if (battery !== undefined) cam.battery = battery;
   const skip = cleanSkipKinds('skipKinds' in body ? body.skipKinds : previous?.skipKinds);
   if (skip.length) cam.skipKinds = skip; // tipi di evento da non registrare
+  const notify = cleanNotify('notify' in body ? body.notify : previous?.notify);
+  if (Object.keys(notify).length) cam.notify = notify; // avvisi per tipo: sì / no (assente = come le scelte generali)
   if (previous?.ha?.length) cam.ha = previous.ha; // le icone Home Assistant si modificano da un comando a parte
   return cam;
 }

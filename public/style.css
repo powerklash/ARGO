@@ -551,6 +551,8 @@ dialog.lightbox .row { display: flex; gap: 8px; justify-content: flex-end; margi
 .person.known input[type=text] { color: var(--known); font-weight: 600; }
 
 #rec-kinds .kind-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px 12px; }
+#notify-kinds .notify-rows { display: grid; gap: 6px; }
+#notify-kinds .notify-rows label { display: grid; grid-template-columns: 1fr 1.6fr; align-items: center; gap: 8px; }
 
 /* Timeline: lettore in alto, tracce sotto con scorrimento orizzontale */
 dialog.timeline { width: min(1400px, 98vw); height: 96vh; max-width: 98vw; max-height: 96vh; padding: 10px; color: inherit; background: #12161d; border: 1px solid var(--border); border-radius: 10px; }
