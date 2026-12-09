@@ -5,7 +5,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ## Unreleased
 
 ### Changed
-- Face matching is more robust (`lib/face-match.js`): each known person is scored on their two best samples instead of the single closest one, so one wrong or blurry sample no longer pulls other faces in. If two people score above the threshold and are closer than 0.04 to each other, the face is not assigned: it becomes a new unnamed subject with the closest person suggested for merging.
+- Face matching is more robust (`lib/face-match.js`): each known person is scored on their two best samples instead of the single closest one, so one wrong or blurry sample no longer pulls other faces in. If another person *with a name* also scores above the threshold and is closer than 0.03, the face is not assigned (people still without a name do not count: they are often the same person split in several): it becomes a new unnamed subject with the closest person suggested for merging.
 - A face that matches nobody is no longer turned into a new person when it is blurry or turned away (`lib/face-quality.js`: sharpness of the aligned face and head turn from the five landmarks); it is skipped and the reason is written to the log. Faces that match a known person are unaffected.
 - `node tools/face-check.mjs [threshold]` (read-only) replays the old and the new rule on the faces already stored for named people and counts right, wrong, unmatched and ambiguous assignments.
 

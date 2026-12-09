@@ -18,13 +18,21 @@ test('un solo campione anomalo non basta a portare via un volto', () => {
 
 test('due persone quasi ugualmente somiglianti: ambiguo; una sola sopra soglia: no', () => {
   const probe = unit(1, 0, 0);
-  const near = [{ personId: 1, embedding: unit(1, 0.5, 0) }, { personId: 2, embedding: unit(1, 0, 0.5) }];
+  const near = [{ personId: 1, named: true, embedding: unit(1, 0.5, 0) }, { personId: 2, named: true, embedding: unit(1, 0, 0.5) }];
   assert.equal(matchPerson(probe, near, 0.3).ambiguous, true);
   const far = [{ personId: 1, embedding: unit(1, 0.5, 0) }, { personId: 2, embedding: unit(0, 1, 1) }];
   const m = matchPerson(probe, far, 0.3);
   assert.equal(m.ambiguous, false);
   assert.equal(m.personId, 1);
   assert.ok(AMBIGUITY_MARGIN > 0);
+});
+
+test('una rivale senza nome non rende ambiguo il volto', () => {
+  const probe = unit(1, 0, 0);
+  const mk = (named) => [{ personId: 1, named: true, embedding: unit(1, 0.5, 0) }, { personId: 2, named, embedding: unit(1, 0, 0.5) }];
+  assert.equal(matchPerson(probe, mk(false), 0.3).ambiguous, false);
+  assert.equal(matchPerson(probe, mk(true), 0.3).ambiguous, true);
+  assert.equal(matchPerson(probe, mk(false), 0.3, undefined, { namedOnly: false }).ambiguous, true);
 });
 
 test('senza campioni o di lunghezza diversa: nessun candidato', () => {
