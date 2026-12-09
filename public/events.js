@@ -779,7 +779,8 @@ async function loadPeople(kind = 'people') {
   // oppure affiancate (registrati a sinistra, da identificare a destra, ognuna con il proprio scorrimento).
   const group = people.filter((p) => groupOf(p) === kind);
   const named = group.filter((p) => p.name);
-  const unknown = group.filter((p) => !p.name).sort((a, b) => !!b.suggestId - !!a.suggestId);
+  if (focusId != null && !group.some((p) => p.id === focusId && p.name)) { focusId = null; focusSim = new Map(); }
+  const unknown = group.filter((p) => !p.name).sort((a, b) => (focusSim.has(b.id) - focusSim.has(a.id)) || ((focusSim.get(b.id) || 0) - (focusSim.get(a.id) || 0)) || (!!b.suggestId - !!a.suggestId));
   for (const k of Object.keys(unknownBy)) unknownBy[k] = people.filter((p) => groupOf(p) === k && !p.name).length;
   paintBadges();
   const byId = new Map(group.map((p) => [p.id, p]));
@@ -852,6 +853,11 @@ async function loadPeople(kind = 'people') {
     const node = card(p);
     node.dataset.id = p.id;
     node.classList.add(unk ? 'unk' : 'reg');
+    if (unk && focusSim.has(p.id)) {
+      const thr = ({ people: (state.settings?.recognition || {}).faceThreshold || 0.363, pets: (state.settings?.recognition || {}).petThreshold || 0.82, vehicles: (state.settings?.recognition || {}).vehicleThreshold || 0.85 })[groupOf(p)];
+      node.classList.add('simto');
+      node.append(el('div', { class: 'simbadge' }, t('people.simTo', { name: byId.get(focusId)?.name || '', n: Math.min(99, Math.max(0, Math.round((focusSim.get(p.id) / thr) * 100))) })));
+    }
     const thumb = node.firstElementChild;
     const ck = el('input', {
       type: 'checkbox', class: 'pick', checked: picked.has(p.id),
@@ -870,6 +876,13 @@ async function loadPeople(kind = 'people') {
       });
       thumb.addEventListener('dragend', () => { dragIds = null; for (const c of $$('.person.drop', box)) c.classList.remove('drop'); });
     } else {
+      node.classList.toggle('focus', p.id === focusId);
+      node.addEventListener('click', async (ev) => {
+        if (ev.target.closest('input, select, button, a, .samples, .suggest')) return;
+        if (focusId === p.id) { focusId = null; focusSim = new Map(); return loadPeople(kind); }
+        try { focusSim = new Map((await api('GET', `/api/persons/${p.id}/similar`)).map((r) => [r.id, r.sim])); focusId = p.id; } catch { return; }
+        loadPeople(kind);
+      });
       node.addEventListener('dragover', (ev) => { if (!dragIds) return; ev.preventDefault(); node.classList.add('drop'); });
       node.addEventListener('dragleave', (ev) => { if (!node.contains(ev.relatedTarget)) node.classList.remove('drop'); });
       node.addEventListener('drop', (ev) => {
@@ -887,7 +900,7 @@ async function loadPeople(kind = 'people') {
   const head = (key, n, extra) => el('h4', { class: 'grp' }, `${t(key)} `, el('span', { class: 'cnt' }, String(n)), extra || null);
   const tools = el('div', { class: 'people-tools' },
     isPhone() ? null : el('button', { type: 'button', class: 'mini', onclick: () => { pref.set('peopleSplit', split ? '0' : '1'); loadPeople(kind); } }, t(split ? 'people.stack' : 'people.split')),
-    named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint')) : null);
+    named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint'), ' ', t('people.focusHint')) : null);
   box.append(
     tools,
     pickBar,
@@ -944,6 +957,8 @@ async function loadPeople(kind = 'people') {
 }
 let dragIds = null; // soggetti in trascinamento
 let reprocessTimer = null;
+let focusId = null; // registrato scelto: in cima ai "da identificare" i più somiglianti
+let focusSim = new Map(); // id da identificare -> somiglianza (0-1) rispetto al registrato scelto
 const picked = new Set(); // soggetti da identificare scelti per essere uniti insieme
 const unknownBy = { people: 0, pets: 0, vehicles: 0 };
 let unseen = 0;
