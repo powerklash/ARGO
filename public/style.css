@@ -691,3 +691,18 @@ fieldset[data-import] progress { width: 100%; }
 ul.imp-up { list-style: none; padding: 0; margin: 0 0 8px; }
 fieldset[data-import] label.check { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 fieldset[data-import] label.check input { width: auto; margin: 0; }
+input[type=file][hidden] { display: none; }
+
+/* Coda dei caricamenti dal browser: pastiglia con la percentuale + elenco, sopra alle finestre */
+#uploads[popover] { inset: auto 12px 12px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; }
+#uploads { position: fixed; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 60; max-width: min(460px, 94vw); }
+#uploads[hidden] { display: none; }
+.upl-chip { border-radius: 999px; padding: 6px 14px; font-weight: 600; cursor: pointer; border: 1px solid #3b82f6; background: #1e293b; color: #e5edff; }
+.upl-chip.ok { border-color: #22c55e; }
+.upl-chip.err { border-color: #ef4444; }
+.upl-panel { background: var(--panel, #181b22); border: 1px solid #334; border-radius: 10px; padding: 10px; width: min(460px, 94vw); box-shadow: 0 6px 24px #0008; }
+.upl-panel[hidden] { display: none; }
+.upl-head, .upl-foot { display: flex; gap: 8px; align-items: center; }
+.upl-head .spacer { flex: 1; }
+.upl-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; }
+.upl-list li { padding: 2px 0; overflow-wrap: anywhere; }
