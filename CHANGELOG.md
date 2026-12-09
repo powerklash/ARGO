@@ -11,6 +11,8 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - Videos dragged into Settings → Import are now queued app-wide: a badge at the bottom right shows the overall percentage, and clicking it opens the list of operations (stop / clear). You can close Settings or change screen while uploading; closing or reloading the page still stops the upload, so the browser asks for confirmation.
 
 ### Fixed
+- Event detail: the buttons and tags under an event (subjects, re-analyse, camera picker, download link, box, delete) are spaced out instead of sitting against each other.
+- Recognised subjects: the "Images (N)" button under a subject can now collapse the images again (they opened but never closed, because the grid layout overrode the hidden state).
 - Dragging videos into the import box did nothing (they stayed "waiting"): a name clash in the page code broke every upload, and the file chooser showed up inside the box. Fixed; a failed upload now shows its error on its line.
 - Events search: a year on its own (`2024`), a month with its year (`marzo 2024`, `03/2024`, `2024-03`) and a month on its own (the last one that has passed) now filter by that period; before, only full dates and "last N days" worked, so searching `2024` found nothing.
 - Messages shown at the bottom left ("deleted", "camera changed", "date fixed"…) were hidden behind the open Events window, so actions like "Date from file name" looked like they did nothing. They now show above windows, and "Date from file name" moves the videos in the list at once and writes its result next to the buttons.
