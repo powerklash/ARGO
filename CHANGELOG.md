@@ -11,6 +11,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - Videos dragged into Settings → Import are now queued app-wide: a badge at the bottom right shows the overall percentage, and clicking it opens the list of operations (stop / clear). You can close Settings or change screen while uploading; closing or reloading the page still stops the upload, so the browser asks for confirmation.
 
 ### Fixed
+- Pets: people were being recognised as cats or dogs. Object detection now keeps, at each point of the image, only the single most likely class (as YOLOX is meant to), and a "pet" box that coincides with a person box is dropped. New button "Check pets (remove people)" in People → Pets (`POST /api/persons/pets/audit`) re-checks the saved images of existing pets, removes the ones showing a person (named pets are never deleted) and re-analyses the affected events.
 - Event detail: the buttons and tags under an event (subjects, re-analyse, camera picker, download link, box, delete) are spaced out instead of sitting against each other.
 - Recognised subjects: the "Images (N)" button under a subject can now collapse the images again (they opened but never closed, because the grid layout overrode the hidden state).
 - Dragging videos into the import box did nothing (they stayed "waiting"): a name clash in the page code broke every upload, and the file chooser showed up inside the box. Fixed; a failed upload now shows its error on its line.

@@ -939,7 +939,25 @@ async function loadPeople(kind = 'people') {
       } catch (err) { toast(errorText(err), { kind: 'err' }); } finally { run.disabled = false; }
     },
   }, t('people.reprocess'));
-  box.append(run, barBox);
+  // Solo nella scheda Animali: toglie le immagini in cui in realtà c'è una persona (errori del riconoscimento).
+  const audit = kind === 'pets' ? el('button', {
+    type: 'button',
+    onclick: async () => {
+      audit.disabled = true;
+      try {
+        barBox.hidden = false; bar.removeAttribute('value'); barLabel.textContent = t('people.auditRunning');
+        const r = await api('POST', '/api/persons/pets/audit', { apply: false });
+        if (!r.wrong) return done('people.auditNone');
+        if (!confirm(t('people.auditAsk', r))) { barBox.hidden = true; return; }
+        const a = await api('POST', '/api/persons/pets/audit', { apply: true });
+        toast(t('people.auditDone', a));
+        refreshBadges();
+        loadPeople(kind);
+        if (a.requeued) { barLabel.textContent = t('people.preparing'); watch(); } else barBox.hidden = true;
+      } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { audit.disabled = false; }
+    },
+  }, t('people.audit')) : null;
+  box.append(run, ...(audit ? [audit] : []), barBox);
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
