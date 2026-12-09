@@ -91,7 +91,7 @@ const POPUP_MS = 9000;
 function popupEvent(ev) {
   if (pref.get('eventPopup') === '0' || ev.kind === 'visitor' || ev.meta?.test) return; // il campanello ha il suo popup
   const cam = camById(ev.camId);
-  if (!cam || cam.alerts === false) return;
+  if (!cam || cam.alerts === false || cam.notify?.[ev.kind] === 'off') return; // «off» della telecamera comanda
   let box = $('#popups');
   if (!box) { box = el('div', { id: 'popups' }); document.body.append(box); }
   while (box.children.length >= 3) box.firstChild.remove();
