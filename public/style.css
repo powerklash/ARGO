@@ -706,3 +706,6 @@ input[type=file][hidden] { display: none; }
 .upl-head .spacer { flex: 1; }
 .upl-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; }
 .upl-list li { padding: 2px 0; overflow-wrap: anywhere; }
+
+.person .auto-rec { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted, #aab); }
+.person .auto-rec input { width: auto; margin: 0; }

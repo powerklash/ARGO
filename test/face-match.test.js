@@ -54,3 +54,18 @@ test('qualità: di profilo e sfocato vengono scartati, di fronte e nitido no', (
   assert.equal(faceQuality(front, flat).reason, 'blurry');
   assert.equal(faceQuality(side, noisy).reason, 'profile');
 });
+
+import { autoAccepts, AUTO_RELAX, MIN_AUTO_SAMPLES } from '../lib/face-match.js';
+
+test('auto riconoscimento: accetta poco sotto soglia solo se la persona lo ha attivo e non è ambigua', () => {
+  const probe = unit(1, 0, 0);
+  const mk = (auto) => [{ personId: 1, named: true, auto, embedding: unit(1, 0.9, 0) }, { personId: 1, named: true, auto, embedding: unit(1, 0.9, 0.1) },
+    { personId: 2, named: true, embedding: unit(0, 1, 1) }];
+  const thr = 0.78; // il punteggio di Anna (~0.74) sta sotto la soglia, ma dentro AUTO_RELAX
+  assert.equal(autoAccepts(matchPerson(probe, mk(true), thr), thr), true);
+  assert.equal(autoAccepts(matchPerson(probe, mk(false), thr), thr), false);
+  assert.equal(autoAccepts(matchPerson(probe, mk(true), thr + AUTO_RELAX + 0.1), thr + AUTO_RELAX + 0.1), false); // troppo sotto
+  const rival = [...mk(true), { personId: 3, named: true, embedding: unit(1, 0.9, 0.05) }, { personId: 3, named: true, embedding: unit(1, 0.9, 0.08) }];
+  assert.equal(autoAccepts(matchPerson(probe, rival, thr), thr), false); // rivale con nome quasi pari: ambiguo
+  assert.ok(MIN_AUTO_SAMPLES >= 2);
+});
