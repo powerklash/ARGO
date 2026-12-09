@@ -25,7 +25,15 @@ export function describeShape(text) {
   const label = /^-----BEGIN ([A-Z0-9 ]+)-----/.exec(t.trim())?.[1] ?? null;
   const body = t.replace(/-----[^-]+-----|\s/g, '');
   const cls = [/[A-Z]/.test(body) && 'A-Z', /[a-z]/.test(body) && 'a-z', /[0-9]/.test(body) && '0-9', /[+/]/.test(body) && '+/', /[-_]/.test(body) && '-_', /=/.test(body) && '=', /[^A-Za-z0-9+/=_-]/.test(body) && 'altri'].filter(Boolean).join('');
-  return `etichetta ${label ?? 'nessuna'}, ${t.length} car., ${t.split('\n').length} righe, corpo ${body.length} car. [${cls}], inizio ${label ? body.slice(0, 4) : 'n/d'}`;
+  const lines = t.split('\n').map((l) => l.length);
+  const ws = (t.match(/\s/g) || []).length;
+  const distinct = new Set(body).size;
+  const hist = {};
+  for (const c of body) hist[c] = (hist[c] || 0) + 1;
+  const entropy = Object.values(hist).reduce((a, n) => a - (n / body.length) * Math.log2(n / body.length), 0).toFixed(2);
+  const dec = Buffer.from(body, 'base64');
+  const printable = dec.length ? (dec.filter((b) => b >= 32 && b < 127).length / dec.length).toFixed(2) : '0';
+  return `etichetta ${label ?? 'nessuna'}, ${t.length} car. (${ws} spazi/accapo, righe di ${[...new Set(lines)].slice(0, 6).join('/')}, ${distinct} simboli distinti, entropia ${entropy} bit/car., decodificato stampabile ${printable}), ${t.split('\n').length} righe, corpo ${body.length} car. [${cls}], inizio ${label ? body.slice(0, 4) : 'n/d'}`;
 }
 
 export function readClipKey(cipher) {
