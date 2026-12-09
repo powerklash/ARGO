@@ -780,7 +780,7 @@ async function loadPeople(kind = 'people') {
   const group = people.filter((p) => groupOf(p) === kind);
   const named = group.filter((p) => p.name);
   if (focusId != null && !group.some((p) => p.id === focusId && p.name)) { focusId = null; focusSim = new Map(); }
-  const unknown = group.filter((p) => !p.name).sort((a, b) => (focusSim.has(b.id) - focusSim.has(a.id)) || ((focusSim.get(b.id) || 0) - (focusSim.get(a.id) || 0)) || (!!b.suggestId - !!a.suggestId));
+  const unknown = group.filter((p) => !p.name).sort((a, b) => (focusSim.has(b.id) - focusSim.has(a.id)) || ((focusSim.get(a.id)?.rank ?? 0) - (focusSim.get(b.id)?.rank ?? 0)) || (!!b.suggestId - !!a.suggestId));
   for (const k of Object.keys(unknownBy)) unknownBy[k] = people.filter((p) => groupOf(p) === k && !p.name).length;
   paintBadges();
   const byId = new Map(group.map((p) => [p.id, p]));
@@ -856,7 +856,7 @@ async function loadPeople(kind = 'people') {
     if (unk && focusSim.has(p.id)) {
       const thr = ({ people: (state.settings?.recognition || {}).faceThreshold || 0.363, pets: (state.settings?.recognition || {}).petThreshold || 0.82, vehicles: (state.settings?.recognition || {}).vehicleThreshold || 0.85 })[groupOf(p)];
       node.classList.add('simto');
-      node.append(el('div', { class: 'simbadge' }, t('people.simTo', { name: byId.get(focusId)?.name || '', n: Math.min(99, Math.max(0, Math.round((focusSim.get(p.id) / thr) * 100))) })));
+      node.append(el('div', { class: 'simbadge' }, t('people.simTo', { name: byId.get(focusId)?.name || '', n: Math.min(99, Math.max(0, Math.round((focusSim.get(p.id).sim / thr) * 100))) })));
     }
     const thumb = node.firstElementChild;
     const ck = el('input', {
@@ -880,7 +880,7 @@ async function loadPeople(kind = 'people') {
       node.addEventListener('click', async (ev) => {
         if (ev.target.closest('input, select, button, a, .samples, .suggest')) return;
         if (focusId === p.id) { focusId = null; focusSim = new Map(); return loadPeople(kind); }
-        try { focusSim = new Map((await api('GET', `/api/persons/${p.id}/similar`)).map((r) => [r.id, r.sim])); focusId = p.id; } catch { return; }
+        try { focusSim = new Map((await api('GET', `/api/persons/${p.id}/similar`)).map((r, i) => [r.id, { sim: r.sim, rank: i }])); focusId = p.id; } catch { return; }
         loadPeople(kind);
       });
       node.addEventListener('dragover', (ev) => { if (!dragIds) return; ev.preventDefault(); node.classList.add('drop'); });
