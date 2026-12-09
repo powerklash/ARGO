@@ -166,7 +166,9 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   assert.equal((await utc.json()).status, 'imported');
   const e1 = (await s.call('GET', '/api/events?limit=50', s.cookie)).json.events.find((e) => e.meta?.importName === '20240302081805.mkv');
   assert.equal(e1.ts, Date.UTC(2024, 2, 2, 8, 18, 5));
-  assert.equal((await g('/api/events/redate-imported', { ids: [e1.id], tz: 'Europe/Rome' })).json.changed, 1);
+  const rd = (await g('/api/events/redate-imported', { ids: [e1.id], tz: 'Europe/Rome' })).json;
+  assert.equal(rd.changed, 1);
+  assert.deepEqual(rd.events.map((x) => [x.id, x.ts]), [[e1.id, Date.UTC(2024, 2, 2, 7, 18, 5)]]);
   const e2 = (await s.call('GET', `/api/events/${e1.id}`, s.cookie)).json;
   assert.equal(e2.ts, Date.UTC(2024, 2, 2, 7, 18, 5));
   assert.ok(e2.meta.hubEnd > e2.ts);

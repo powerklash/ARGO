@@ -436,6 +436,7 @@ function card(e) {
 // ---------- selezione multipla ed eliminazione (solo amministratore) ----------
 let selectMode = false;
 const selected = new Set();
+let bulkNote = ''; // esito dell'ultima azione sulla selezione, scritto accanto ai pulsanti (i messaggi in basso possono restare nascosti dietro la finestra)
 
 /** Scelta della telecamera per i video importati selezionati ("Importato" = nessuna). Cambia solo gli eventi importati. */
 function cameraPicker(getIds, onDone) {
@@ -495,16 +496,20 @@ function renderBulk() {
       onclick: async () => {
         try {
           const r = await api('POST', '/api/events/redate-imported', { ids: [...selected], tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-          toast(t('ev.redated', { n: r.changed }));
-          if (r.changed) document.dispatchEvent(new CustomEvent('argo:reload-events'));
-        } catch (err) { toast(errorText(err), { kind: 'err' }); }
+          for (const u of r.events) { const e = results.find((x) => x.id === u.id); if (e) { e.ts = u.ts; e.meta = u.meta; } }
+          results.sort((a, b) => b.ts - a.ts); // l'elenco è dal più recente
+          bulkNote = r.changed ? t('ev.redated', { n: r.changed }) : t('ev.redatedNone');
+          renderResults();
+          renderBulk();
+        } catch (err) { bulkNote = errorText(err); renderBulk(); toast(errorText(err), { kind: 'err' }); }
       },
     }, `📅 ${t('ev.redate')}`),
     cameraPicker(() => [...selected], (r) => {
       for (const e of results) if (selected.has(e.id) && e.meta?.source === 'usb-import') { e.camId = r.camId; e.camName = r.camName; }
       renderResults();
     }),
-    el('button', { type: 'button', onclick: () => { selectMode = false; selected.clear(); renderResults(); renderBulk(); } }, t('ev.done')),
+    el('button', { type: 'button', onclick: () => { selectMode = false; selected.clear(); bulkNote = ''; renderResults(); renderBulk(); } }, t('ev.done')),
+    bulkNote ? el('span', { class: 'note' }, bulkNote) : null,
   );
 }
 
