@@ -335,3 +335,36 @@ test('iscrizione: lo stesso indirizzo passa all\'ultimo utente che lo registra; 
   assert.equal(db.deletePushSub(d.sub.endpoint, admin.id), false, 'non si cancella il dispositivo di un altro');
   assert.equal(db.deletePushSub(d.sub.endpoint, guest.id), true);
 });
+
+test('scelte per telecamera: «off» comanda sulle generali, «on» le supera, eredita lascia le generali', async () => {
+  reset();
+  const cam = { id: 'cam_aaaa0005', name: 'Ingresso', brand: 'onvif', notify: { person: 'off', vehicle: 'on' } };
+  cams.push(cam);
+  try {
+    const a = device(admin, {}); // generale: persone sì, veicoli sì
+    const onlyPets = device(admin, { kinds: ['pet'] });
+    await fire(newEvent(cam.id, 'person'));
+    assert.equal(a.got.length, 0, 'persone ON in generale ma OFF sulla telecamera: niente avviso');
+    await fire(newEvent(cam.id, 'vehicle'));
+    assert.equal(a.got.length, 1);
+    assert.equal(onlyPets.got.length, 1, 'veicoli ON sulla telecamera: avvisa anche chi nel dispositivo vuole solo gli animali');
+    await fire(newEvent(cam.id, 'pet'));
+    assert.equal(a.got.length, 2, 'animali: eredita, e il dispositivo li vuole');
+    assert.equal(onlyPets.got.length, 2);
+    await fire(newEvent(cam.id, 'fire'));
+    assert.equal(a.got.length, 3, 'l\'incendio non si spegne');
+    const excluded = device(admin, { excludeCams: [cam.id] });
+    await fire(newEvent(cam.id, 'vehicle'));
+    assert.equal(excluded.got.length, 0, 'la telecamera esclusa dal dispositivo resta esclusa');
+  } finally {
+    cams.pop();
+  }
+});
+
+test('cleanNotify tiene solo tipi noti con on/off', async () => {
+  const { cleanNotify, override } = await import('../lib/cam-notify.js');
+  assert.deepEqual(cleanNotify({ person: 'off', vehicle: 'on', fire: 'off', pet: 'boh', motion: '' }), { person: 'off', vehicle: 'on' });
+  assert.deepEqual(cleanNotify(null), {});
+  assert.equal(override({ notify: { pet: 'on' } }, 'pet'), 'on');
+  assert.equal(override({}, 'pet'), null);
+});
