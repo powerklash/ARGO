@@ -687,3 +687,4 @@ fieldset[data-import] progress { width: 100%; }
 ul.imp-up { list-style: none; padding: 0; margin: 0 0 8px; }
 fieldset[data-import] label.check { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 fieldset[data-import] label.check input { width: auto; margin: 0; }
+input[type=file][hidden] { display: none; }

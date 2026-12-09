@@ -7,7 +7,7 @@ import { getLang } from './i18n.js';
 
 const fmtBytes = (b) => (b >= 1e12 ? `${(b / 1e12).toFixed(2)} TB` : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(0, Math.round(b / 1e6))} MB`);
 
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone; // i nomi dei file sono in ora locale: si legge nel fuso di chi importa
+const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone; // i nomi dei file sono in ora locale: si legge nel fuso di chi importa
 const VIDEO_RE = /\.(mp4|m4v|mov|mkv|avi|webm|ts|mts|m2ts|mpg|mpeg|3gp|wmv|dav)$/i;
 
 /** Riquadro "trascina qui" (o clic per scegliere): carica uno o più video dal computer che sta usando il browser, uno alla volta. */
@@ -24,7 +24,7 @@ function dropZone(getCam) {
     x.open('POST', `/api/admin/import/upload${getCam() ? `?cam=${encodeURIComponent(getCam())}` : ''}`);
     x.setRequestHeader('X-Lang', getLang());
     x.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
-    x.setRequestHeader('X-Time-Zone', zone());
+    x.setRequestHeader('X-Time-Zone', browserZone());
     x.setRequestHeader('X-File-Modified', String(file.lastModified || 0));
     x.setRequestHeader('Content-Type', 'application/octet-stream');
     x.upload.onprogress = (e) => { if (e.lengthComputable) line.textContent = `${file.name} · ${t('imp.uploading', { pct: Math.round((100 * e.loaded) / e.total) })}`; };
@@ -49,7 +49,7 @@ function dropZone(getCam) {
     const lines = ok.map((f) => el('li', { class: 'note' }, `${f.name} · ${t('imp.waiting')}`));
     list.replaceChildren(...lines, ...(skipped ? [el('li', { class: 'note' }, t('imp.notVideos', { n: skipped }))] : []));
     for (let i = 0; i < ok.length; i++) {
-      const r = await send(ok[i], lines[i]);
+      const r = await send(ok[i], lines[i]).catch((err) => ({ err: errorText(err) }));
       lines[i].className = r.err ? 'note err' : 'note ok';
       lines[i].textContent = `${ok[i].name} · ${r.err ? r.err : t(r.status === 'imported' ? 'imp.upDone' : r.status === 'duplicate' ? 'imp.upDuplicate' : 'imp.upSkipped')}`;
     }
@@ -158,7 +158,7 @@ export function importSection() {
   };
   startBtn.onclick = async () => {
     startBtn.disabled = true;
-    try { render(await api('POST', '/api/admin/import/start', { dir, recursive: rec.checked, camId: cam.value || undefined, tz: zone() })); watch(); } catch (err) { say(errorText(err), 'note err'); }
+    try { render(await api('POST', '/api/admin/import/start', { dir, recursive: rec.checked, camId: cam.value || undefined, tz: browserZone() })); watch(); } catch (err) { say(errorText(err), 'note err'); }
   };
   cancelBtn.onclick = async () => { try { render(await api('POST', '/api/admin/import/cancel')); } catch (err) { say(errorText(err), 'note err'); } };
 
