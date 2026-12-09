@@ -12,6 +12,9 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ### Fixed
 - Event detail: the buttons and tags under an event (subjects, re-analyse, camera picker, download link, box, delete) are spaced out instead of sitting against each other.
 - Recognised subjects: the "Images (N)" button under a subject can now collapse the images again (they opened but never closed, because the grid layout overrode the hidden state).
+- Events search: a year on its own (`2024`), a month with its year (`marzo 2024`, `03/2024`, `2024-03`) and a month on its own (the last one that has passed) now filter by that period; before, only full dates and "last N days" worked, so searching `2024` found nothing.
+- Messages shown at the bottom left ("deleted", "camera changed", "date fixed"…) were hidden behind the open Events window, so actions like "Date from file name" looked like they did nothing. They now show above windows, and "Date from file name" moves the videos in the list at once and writes its result next to the buttons.
+- Imported videos: the date and time read from the file name (`20240301081805`) is now taken in the time zone of the browser that starts the import, upload or "Date from file name" action (the server runs in UTC, so camera local times came out 1 or 2 hours off).
 - Timeline: videos imported without a camera ("Importato") now show up for the administrator (they were missing because Timeline only listed real cameras).
 - Videos imported from an external drive are never removed by the automatic clean-up of old events (they carry the date they were shot, often years ago, so the retention period deleted them at the next restart or daily run); delete them by hand.
 - Activity log: the Node.js "ExperimentalWarning: SQLite is an experimental feature" message (and its "Use `node --trace-warnings`" line) no longer shows up as an error at every restart. It came from the child process that computes the boxes around people and vehicles in event clips, whose output was copied into the log as errors; the child now starts with the warning disabled and Node warnings are filtered out of its output.
@@ -83,6 +86,8 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - `install.sh` verifies the SHA-256 checksum of the go2rtc download.
 
 ### Fixed
+- Imported videos: the date and time read from the file name (`20240301081805`) is now taken in the time zone of the browser that starts the import, upload or "Date from file name" action (the server runs in UTC, so camera local times came out 1 or 2 hours off).
+- Dragged-in videos with no recording date in the file nor in its name got the date the file was copied; use "Date from file name" (events selection) to fix those whose name has a date.
 - Timeline: videos imported without a camera ("Importato") now show up for the administrator (they were missing because Timeline only listed real cameras).
 - Videos imported from an external drive are never removed by the automatic clean-up of old events (they carry the date they were shot, often years ago, so the retention period deleted them at the next restart or daily run); delete them by hand.
 - The "original from the hub" download returned the event data instead of the video.
@@ -126,6 +131,8 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - Animals can be merged across species (for example a dog recognised once as a cat).
 
 ### Fixed
+- Imported videos: the date and time read from the file name (`20240301081805`) is now taken in the time zone of the browser that starts the import, upload or "Date from file name" action (the server runs in UTC, so camera local times came out 1 or 2 hours off).
+- Dragged-in videos with no recording date in the file nor in its name got the date the file was copied; use "Date from file name" (events selection) to fix those whose name has a date.
 - Timeline: videos imported without a camera ("Importato") now show up for the administrator (they were missing because Timeline only listed real cameras).
 - Videos imported from an external drive are never removed by the automatic clean-up of old events (they carry the date they were shot, often years ago, so the retention period deleted them at the next restart or daily run); delete them by hand.
 - Live streams that stop advancing are reopened automatically.

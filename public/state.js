@@ -70,6 +70,8 @@ const toasts = () => $('#toasts');
 export function toast(text, { kind = 'info', ms = 5000 } = {}) {
   const node = el('div', { class: `toast ${kind}` }, text);
   toasts().append(node);
+  // Le finestre (Eventi, Impostazioni…) stanno nello strato superiore e coprirebbero i messaggi: il contenitore è un popover, che si rimette sopra a ogni messaggio.
+  try { toasts().hidePopover?.(); toasts().showPopover?.(); } catch { /* browser senza popover: i messaggi restano dove sono */ }
   setTimeout(() => node.remove(), ms);
   node.addEventListener('click', () => node.remove());
   return node;
