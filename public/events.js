@@ -511,7 +511,7 @@ function renderBulk() {
       renderResults();
     }),
     el('button', { type: 'button', onclick: () => { selectMode = false; selected.clear(); bulkNote = ''; renderResults(); renderBulk(); } }, t('ev.done')),
-    bulkNote ? el('span', { class: 'note' }, bulkNote) : null,
+    ...(bulkNote ? [el('span', { class: 'note' }, bulkNote)] : []), // replaceChildren scriverebbe «null»
   );
 }
 
