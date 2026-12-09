@@ -240,6 +240,8 @@ export function chipText(c) {
   switch (c.k) {
     case 'alert': return c.v === '*' ? t('j.f.alerts') : t(`al.${c.v}`);
     case 'date': return new Date(`${c.v}T00:00:00`).toLocaleDateString(getLang(), { dateStyle: 'long' });
+    case 'month': return new Date(`${c.v}-01T00:00:00`).toLocaleDateString(getLang(), { month: 'long', year: 'numeric' });
+    case 'year': return c.v;
     case 'rel': return t(`rel.${c.v}`);
     case 'last': return c.v >= 24 && c.v % 24 === 0 ? t('last.days', { n: c.v / 24 }) : t('last.hours', { n: c.v });
     case 'period': return t(`period.${c.v}`);
@@ -436,6 +438,7 @@ function card(e) {
 // ---------- selezione multipla ed eliminazione (solo amministratore) ----------
 let selectMode = false;
 const selected = new Set();
+let bulkNote = ''; // esito dell'ultima azione sulla selezione, scritto accanto ai pulsanti (i messaggi in basso possono restare nascosti dietro la finestra)
 
 /** Scelta della telecamera per i video importati selezionati ("Importato" = nessuna). Cambia solo gli eventi importati. */
 function cameraPicker(getIds, onDone) {
@@ -494,17 +497,21 @@ function renderBulk() {
       type: 'button', disabled: selected.size === 0,
       onclick: async () => {
         try {
-          const r = await api('POST', '/api/events/redate-imported', { ids: [...selected] });
-          toast(t('ev.redated', { n: r.changed }));
-          if (r.changed) document.dispatchEvent(new CustomEvent('argo:reload-events'));
-        } catch (err) { toast(errorText(err), { kind: 'err' }); }
+          const r = await api('POST', '/api/events/redate-imported', { ids: [...selected], tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+          for (const u of r.events) { const e = results.find((x) => x.id === u.id); if (e) { e.ts = u.ts; e.meta = u.meta; } }
+          results.sort((a, b) => b.ts - a.ts); // l'elenco è dal più recente
+          bulkNote = r.changed ? t('ev.redated', { n: r.changed }) : t('ev.redatedNone');
+          renderResults();
+          renderBulk();
+        } catch (err) { bulkNote = errorText(err); renderBulk(); toast(errorText(err), { kind: 'err' }); }
       },
     }, `📅 ${t('ev.redate')}`),
     cameraPicker(() => [...selected], (r) => {
       for (const e of results) if (selected.has(e.id) && e.meta?.source === 'usb-import') { e.camId = r.camId; e.camName = r.camName; }
       renderResults();
     }),
-    el('button', { type: 'button', onclick: () => { selectMode = false; selected.clear(); renderResults(); renderBulk(); } }, t('ev.done')),
+    el('button', { type: 'button', onclick: () => { selectMode = false; selected.clear(); bulkNote = ''; renderResults(); renderBulk(); } }, t('ev.done')),
+    ...(bulkNote ? [el('span', { class: 'note' }, bulkNote)] : []), // replaceChildren scriverebbe «null»
   );
 }
 
@@ -725,6 +732,14 @@ async function loadPeople(kind = 'people') {
       el('span', {}, t('people.similar', { name: p.suggestName || `${t('people.unknown')} #${p.suggestId}`, n: Math.min(99, Math.round(((p.suggestSim || 0) / thrOf) * 100)) })),
       el('button', { type: 'button', class: 'primary', onclick: async () => { await api('POST', `/api/persons/${p.id}/suggestion`, { accept: true }); loadPeople(kind); } }, t('people.sameYes')),
       el('button', { type: 'button', onclick: async () => { await api('POST', `/api/persons/${p.id}/suggestion`, { accept: false }); loadPeople(kind); } }, t('people.sameNo')));
+    // Auto riconoscimento (solo persone con nome): disponibile con abbastanza immagini confermate.
+    const autoMin = p.autoMin || 8;
+    const autoOk = groupOf(p) === 'people' && !!p.name && p.faces >= autoMin;
+    const auto = groupOf(p) === 'people' && p.name && el('label', { class: 'auto-rec', title: t('people.autoHint', { min: autoMin }) },
+      el('input', { type: 'checkbox', checked: !!p.autoRecognize && autoOk, disabled: !autoOk, onchange: async (e) => {
+        try { await api('POST', `/api/persons/${p.id}/auto`, { on: e.target.checked }); loadPeople(kind); } catch (err) { e.target.checked = !e.target.checked; toast(errorText(err), { kind: 'err' }); }
+      } }),
+      el('span', {}, autoOk ? t('people.auto') : t('people.autoNeed', { min: autoMin, n: p.faces })));
     // Immagini imparate da questo soggetto: da qui si tolgono o si spostano quelle assegnate per errore.
     const samples = el('div', { class: 'samples', hidden: true });
     const loadSamples = async () => {
@@ -754,7 +769,7 @@ async function loadPeople(kind = 'people') {
     if (openSamples.has(p.id)) { samples.hidden = false; loadSamples(); } // dopo un aggiornamento della lista, le immagini già aperte restano aperte
     return el('div', { class: `person ${knownClass(p)}` },
       p.crop ? el('img', { src: `/media/${p.crop}`, alt: '', onclick: () => showImage(p.crop) }) : noThumb(p),
-      el('div', { class: 'pinfo' }, name, similar,
+      el('div', { class: 'pinfo' }, name, similar, auto,
         el('span', { class: 'note' }, `${t(kind === 'people' ? 'people.faces' : 'people.images', { n: p.faces })} · ${t('people.events', { n: p.events })}`),
         el('div', { class: 'row' },
           el('button', { type: 'button', onclick: async () => { await api('PUT', `/api/persons/${p.id}`, { name: name.value }); loadPeople(kind); } }, t('people.rename')),

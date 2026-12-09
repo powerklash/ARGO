@@ -299,6 +299,7 @@ dialog label.radio input { width: auto; margin: 0; }
 @media (hover: none) { .tile .tools { opacity: 1; } }
 
 /* ---------- avvisi ---------- */
+#toasts[popover] { inset: auto auto 12px 12px; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; }
 #toasts { position: fixed; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: min(420px, 90vw); }
 .toast { background: #222833; border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 16px #0009; }
 .toast.err { border-left-color: var(--danger); }
@@ -379,8 +380,11 @@ dialog .ev-form input, dialog .ev-form select { margin-top: 0; }
 .ev-detail .media { flex: 1; min-height: 0; display: grid; }
 .ev-detail video, .ev-detail img { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: #000; border-radius: 8px; }
 .ev-detail .noimg { height: 100%; aspect-ratio: auto; }
-.ev-detail .info { flex: none; }
-.ev-detail .info h3 { margin: 0 0 4px; }
+.ev-detail .info { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } /* blocchi (tag, azioni, link, pulsanti) ben distanziati */
+.ev-detail .info > * { margin: 0; max-width: 100%; }
+.ev-detail .info > .row, .ev-detail .info > .tags { gap: 10px; }
+.ev-detail .info > select, .ev-detail .info > .row select { max-width: 100%; }
+.ev-detail .info h3 { margin: 0; }
 .ev-back { margin-left: auto; }
 /* Popup di un evento */
 #popups { position: fixed; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 70; width: min(340px, calc(100vw - 24px)); }
@@ -452,6 +456,7 @@ dialog .bell-controls label.check { margin: 0; }
 
 /* Correzione delle assegnazioni: immagini imparate di un soggetto e selettore "chi è" nell'evento */
 .person .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 4px; }
+.person .samples[hidden] { display: none; } /* display:grid annullerebbe l'attributo hidden: il pulsante Immagini non richiudeva */
 .person .samples .sample { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #232a35; border-radius: 6px; }
 .person .samples .sample img, .person .samples .sample .noimg { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
 .person .samples .sample .note { font-size: 11px; }
@@ -686,3 +691,21 @@ fieldset[data-import] progress { width: 100%; }
 ul.imp-up { list-style: none; padding: 0; margin: 0 0 8px; }
 fieldset[data-import] label.check { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 fieldset[data-import] label.check input { width: auto; margin: 0; }
+input[type=file][hidden] { display: none; }
+
+/* Coda dei caricamenti dal browser: pastiglia con la percentuale + elenco, sopra alle finestre */
+#uploads[popover] { inset: auto 12px 12px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: inherit; }
+#uploads { position: fixed; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 60; max-width: min(460px, 94vw); }
+#uploads[hidden] { display: none; }
+.upl-chip { border-radius: 999px; padding: 6px 14px; font-weight: 600; cursor: pointer; border: 1px solid #3b82f6; background: #1e293b; color: #e5edff; }
+.upl-chip.ok { border-color: #22c55e; }
+.upl-chip.err { border-color: #ef4444; }
+.upl-panel { background: var(--panel, #181b22); border: 1px solid #334; border-radius: 10px; padding: 10px; width: min(460px, 94vw); box-shadow: 0 6px 24px #0008; }
+.upl-panel[hidden] { display: none; }
+.upl-head, .upl-foot { display: flex; gap: 8px; align-items: center; }
+.upl-head .spacer { flex: 1; }
+.upl-list { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; }
+.upl-list li { padding: 2px 0; overflow-wrap: anywhere; }
+
+.person .auto-rec { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted, #aab); }
+.person .auto-rec input { width: auto; margin: 0; }
