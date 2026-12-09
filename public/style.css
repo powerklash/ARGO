@@ -452,6 +452,7 @@ dialog .bell-controls label.check { margin: 0; }
 
 /* Correzione delle assegnazioni: immagini imparate di un soggetto e selettore "chi è" nell'evento */
 .person .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 4px; }
+.person .samples[hidden] { display: none; } /* display:grid annullerebbe l'attributo hidden: il pulsante Immagini non richiudeva */
 .person .samples .sample { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #232a35; border-radius: 6px; }
 .person .samples .sample img, .person .samples .sample .noimg { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
 .person .samples .sample .note { font-size: 11px; }
