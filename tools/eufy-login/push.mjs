@@ -84,6 +84,7 @@ async function run() {
       let all = {};
       try { all = secrets.readSecretFile(file)?.data || {}; } catch { all = {}; }
       all[cacheKey] = cipher.ecc_private_key;
+      all[`admin:${stationSn}`] = userId; // l'account che la telecamera si aspetta nei comandi P2P (lib/eufy-ecc.js)
       secrets.writeSecretFile(file, all, { pretty: true });
     } catch { /* disco non scrivibile: resta in memoria */ }
     return cipher.ecc_private_key;

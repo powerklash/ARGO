@@ -38,9 +38,11 @@ if (!userId) fail(1, 'stazione non trovata nell’account Eufy');
 const own = session.persistentData?.user_id;
 console.log(`amministratore della stazione: ${own ? (own === userId ? 'uguale all\u2019account di Argo' : 'DIVERSO dall\u2019account di Argo') : 'account di Argo sconosciuto'}`);
 
-if (check) process.exit(0);
 let store = {};
 try { store = secrets.readSecretFile(STORE)?.data || {}; } catch { store = {}; }
+// L'id dell'amministratore è quello che la telecamera si aspetta come account nei comandi (come fa eufy-mega-security): si conserva.
+if (store[`admin:${station}`] !== userId) { store[`admin:${station}`] = userId; secrets.writeSecretFile(STORE, store, { pretty: true }); }
+if (check) process.exit(0);
 let got = 0;
 for (const id of ids) {
   try {
