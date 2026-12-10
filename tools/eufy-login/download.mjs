@@ -62,8 +62,11 @@ async function run() {
   } catch (e) {
     out({ t: 'step', step: `cifrario non letto: ${e.message}` });
   }
-  if (!rsaKey) return finish(1, 'la chiave del filmato non è leggibile (vedi il passo «cifrario» nel log)');
-  station.p2pSession.currentMessageState[3 /* P2PDataType.BINARY */].rsaKey = rsaKey;
+  // Senza la chiave dell'account si prova come per la HomeBase 3: una chiave RSA nuova, generata qui, la cui parte pubblica
+  // viene mandata alla telecamera nel comando (la libreria lo prevede solo per HB3; sulle altre non è provato).
+  const localKey = !rsaKey;
+  if (rsaKey) station.p2pSession.currentMessageState[3 /* P2PDataType.BINARY */].rsaKey = rsaKey;
+  else out({ t: 'step', step: 'chiave dell’account non leggibile: provo con una chiave locale' });
   let bytes = 0;
   const file = fs.createWriteStream(target);
   let codec = '';
@@ -82,7 +85,23 @@ async function run() {
   });
   station.on('connect', async () => {
     out({ t: 'step', step: 'connesso' });
-    try { await station.startDownload(device, job.path, undefined) /* la chiave è già impostata qui sopra */; } catch (e) { finish(1, e.message); }
+    try {
+      if (!localKey) await station.startDownload(device, job.path, undefined) /* la chiave è già impostata qui sopra */;
+      else {
+        const key = station.p2pSession.getDownloadRSAPrivateKey();
+        station.p2pSession.sendCommandWithStringPayload({
+          commandType: 1350 /* CMD_SET_PAYLOAD */,
+          value: JSON.stringify({
+            account_id: rawStation.member?.admin_user_id,
+            cmd: 1024 /* CMD_DOWNLOAD_VIDEO */,
+            mChannel: device.getChannel(),
+            mValue3: 1024,
+            payload: { filepath: job.path, key: key.exportKey('components-public').n.subarray(1).toString('hex').toUpperCase() },
+          }),
+          channel: device.getChannel(),
+        }, { command: { name: 'deviceStartDownload', value: { path: job.path } } });
+      }
+    } catch (e) { finish(1, e.message); }
   });
   station.on('connection error', (_st, e) => finish(1, 'collegamento P2P non riuscito: ' + (e?.message || e)));
   await station.connect();
