@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCipheriv, createECDH, createHmac, randomBytes } from 'node:crypto';
 import {
-  parseGateway, unwrapGatewayKey, encryptLevel2, decryptLevel2, rawPayload, liveStartValue, level1Start, level2Start,
+  parseGateway, unwrapGatewayKey, describeGateway, encryptLevel2, decryptLevel2, rawPayload, liveStartValue, level1Start, level2Start,
 } from '../lib/eufy-level2.js';
 
 const hmac = (k, v) => createHmac('sha256', k).update(v).digest();
@@ -35,22 +35,36 @@ test('gateway: dal blocco 1100 alla chiave di sessione', () => {
   const g = parseGateway(plain);
   assert.equal(g.cipherId, 221);
   assert.equal(g.envelope.length, 129);
-  const r = unwrapGatewayKey(g.envelope, ecc.toString('hex'));
+  const r = unwrapGatewayKey(plain, ecc.toString('hex'));
   assert.ok(r.verified);
+  assert.equal(r.offset, 4);
   assert.deepEqual(r.key, session);
+  assert.match(describeGateway(plain), /primo=0[23] .*sembra ECC/);
   assert.equal(parseGateway(Buffer.alloc(100)), null);
 });
 
 test('gateway: con il MAC non verificabile si apre lo stesso, con una chiave sbagliata no', () => {
   const ecc = randomBytes(32), session = randomBytes(32);
-  const env = envelopeFor(ecc, session, false);
-  const r = unwrapGatewayKey(env, ecc.toString('hex'));
+  const plain = Buffer.concat([Buffer.from([221, 0, 0, 0]), envelopeFor(ecc, session, false), Buffer.alloc(11)]);
+  const r = unwrapGatewayKey(plain, ecc.toString('hex'));
   assert.equal(r.verified, false);
   assert.deepEqual(r.key, session);
-  const wrong = unwrapGatewayKey(env, randomBytes(32).toString('hex'));
-  assert.notDeepEqual(wrong?.key, session);
-  assert.equal(unwrapGatewayKey(env, 'zz'), undefined);
-  assert.equal(unwrapGatewayKey(undefined, ecc.toString('hex')), undefined);
+  const wrong = unwrapGatewayKey(plain, randomBytes(32).toString('hex'));
+  assert.notDeepEqual(wrong.key, session);
+  assert.ok(unwrapGatewayKey(plain, 'zz').error);
+  assert.ok(unwrapGatewayKey(undefined, ecc.toString('hex')).error);
+});
+
+test('gateway: la busta si trova anche se non comincia al byte 4, e un blocco RSA è riconosciuto come tale', () => {
+  const ecc = randomBytes(32), session = randomBytes(32);
+  const env = envelopeFor(ecc, session);
+  const shifted = Buffer.concat([Buffer.from([46, 0, 0, 0, 0, 0, 0]), env, Buffer.alloc(8)]);
+  const r = unwrapGatewayKey(shifted, ecc.toString('hex'));
+  assert.equal(r.offset, 7);
+  assert.deepEqual(r.key, session);
+  const rsa = Buffer.concat([Buffer.from([46, 0, 0, 0]), randomBytes(128).fill(0x55, 0, 1), Buffer.alloc(1)]);
+  assert.match(describeGateway(rsa), /sembra RSA/);
+  assert.ok(unwrapGatewayKey(rsa, ecc.toString('hex')).error);
 });
 
 test('livello 2: cifra, decifra e rifiuta i dati alterati', () => {

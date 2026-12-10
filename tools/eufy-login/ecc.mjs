@@ -13,9 +13,10 @@ const SESSION = path.join(DATA, 'eufy-session.json');
 const STORE = path.join(DATA, 'eufy-ciphers.json');
 const fail = (code, msg) => { console.log(msg); process.exit(code); };
 
-const [station, ...rest] = process.argv.slice(2);
+const check = process.argv[2] === '--check'; // solo il confronto con l'amministratore, senza scaricare chiavi
+const [station, ...rest] = process.argv.slice(check ? 3 : 2);
 const ids = rest.map(Number).filter((n) => Number.isInteger(n) && n > 0);
-if (!station || !ids.length) fail(1, 'uso: node ecc.mjs STAZIONE ID [ID ...]');
+if (!station || (!check && !ids.length)) fail(1, 'uso: node ecc.mjs [--check] STAZIONE [ID ...]');
 
 let session;
 try { session = secrets.readSecretFile(SESSION)?.data; } catch (e) { fail(1, e.message); }
@@ -32,6 +33,12 @@ await api.refreshAllData();
 const userId = api.getHubs()?.[station]?.member?.admin_user_id;
 if (!userId) fail(1, 'stazione non trovata nell’account Eufy');
 
+// L'id con cui Argo parla alla telecamera è quello di chi ha fatto l'accesso; la telecamera si aspetta quello dell'amministratore.
+// Si dice solo se coincidono (mai i valori).
+const own = session.persistentData?.user_id;
+console.log(`amministratore della stazione: ${own ? (own === userId ? 'uguale all\u2019account di Argo' : 'DIVERSO dall\u2019account di Argo') : 'account di Argo sconosciuto'}`);
+
+if (check) process.exit(0);
 let store = {};
 try { store = secrets.readSecretFile(STORE)?.data || {}; } catch { store = {}; }
 let got = 0;
