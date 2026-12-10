@@ -114,7 +114,7 @@ test('sessione P2P: il blocco 1100 della telecamera diventa la chiave di livello
   const block = Buffer.alloc(16 + data.length);
   Buffer.from('XZYH').copy(block); block.writeUInt16LE(1100, 4); block.writeUInt32LE(data.length, 6);
   block[12] = 255; block[13] = 1; block[14] = 1; data.copy(block, 16);
-  const packet = Buffer.concat([Buffer.from([0xf1, 0xd0, 0, 0, 0xd1, 0, 0, 0]), block]);
+  const packet = Buffer.concat([Buffer.from([0xf1, 0xd0, 0, 0, 0xd1, 2, 0, 0]), block]); // le risposte con dati arrivano sul canale di controllo (2)
   packet.writeUInt16BE(packet.length - 4, 2);
   const ready = once(s, 'level2');
   cam.send(packet, to, '127.0.0.1');

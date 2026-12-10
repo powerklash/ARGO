@@ -78,6 +78,14 @@ async function run() {
     const cipher = await api.getCipher(keyId, userId);
     if (!cipher?.ecc_private_key) throw new Error('il cifrario ' + keyId + ' non ha la chiave ellittica');
     eccKeys.set(cacheKey, cipher.ecc_private_key);
+    // Si conserva (cifrata) anche per il P2P di livello 2, che chiede la stessa chiave (lib/eufy-ecc.js).
+    try {
+      const file = path.join(DATA, 'eufy-ciphers.json');
+      let all = {};
+      try { all = secrets.readSecretFile(file)?.data || {}; } catch { all = {}; }
+      all[cacheKey] = cipher.ecc_private_key;
+      secrets.writeSecretFile(file, all, { pretty: true });
+    } catch { /* disco non scrivibile: resta in memoria */ }
     return cipher.ecc_private_key;
   };
   const fetchPic = async (m) => {
