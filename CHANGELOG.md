@@ -5,6 +5,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ## Unreleased
 
 ### Changed
+- Eufy wake key: when the renewal of the key that wakes battery cameras fails, the log now shows the line with the error instead of the last line of Node's output ("Node.js v22.x").
 - Face matching is more robust (`lib/face-match.js`): each known person is scored on their two best samples instead of the single closest one, so one wrong or blurry sample no longer pulls other faces in. If another person *with a name* also scores above the threshold and is closer than 0.03, the face is not assigned (people still without a name do not count: they are often the same person split in several): it becomes a new unnamed subject with the closest person suggested for merging.
 - A face that matches nobody is no longer turned into a new person when it is blurry or turned away (`lib/face-quality.js`: sharpness of the aligned face and head turn from the five landmarks); it is skipped and the reason is written to the log. A blurry or turned-away face that does match a known person still links the event to that person, but its fingerprint is not stored as a new sample, so it cannot worsen later comparisons.
 - `node tools/face-check.mjs [threshold]` (read-only) replays the old and the new rule on the faces already stored for named people and counts right, wrong, unmatched and ambiguous assignments.
