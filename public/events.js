@@ -750,7 +750,7 @@ async function loadPeople(kind = 'people') {
         const move = el('select', { class: 'mini' }, new Option(t('people.sampleMove'), ''), ...others(p).map((o) => new Option(o.name || `${t('people.unknown')} #${o.id}`, o.id)), new Option(t('people.sampleNew'), 'new'));
         move.onchange = async () => {
           if (!move.value) return;
-          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadSamples(); /* l'elenco resta aperto per spostare le altre */ } catch (err) { toast(errorText(err), { kind: 'err' }); }
+          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadPeople(kind); /* ricarica conteggi e miniature di tutte le schede; gli elenchi già aperti restano aperti */ } catch (err) { toast(errorText(err), { kind: 'err' }); }
         };
         return el('div', { class: 'sample' },
           f.crop ? el('img', { src: `/media/${f.crop}`, alt: '', loading: 'lazy', onclick: () => showImage(f.crop, f.snapshot) }) : el('div', { class: 'noimg' }, '·'),
@@ -760,7 +760,7 @@ async function loadPeople(kind = 'people') {
             type: 'button', class: 'danger mini', title: t('people.sampleRemove'),
             onclick: async () => {
               if (!confirm(t('people.sampleConfirm'))) return;
-              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadSamples(); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadPeople(kind); } catch (err) { toast(errorText(err), { kind: 'err' }); }
             },
           }, '✕ ' + t('people.sampleRemove')));
       };
@@ -978,7 +978,33 @@ async function loadPeople(kind = 'people') {
       } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { audit.disabled = false; }
     },
   }, t('people.audit')) : null;
-  box.append(run, ...(audit ? [audit] : []), barBox);
+  // Solo nella scheda Persone: controlla i volti già salvati (profili, sfocati, mescolati ad altre persone) e toglie quelli sbagliati.
+  const faceCheck = kind === 'people' ? el('button', {
+    type: 'button',
+    onclick: async () => {
+      faceCheck.disabled = true;
+      try {
+        barBox.hidden = false; bar.removeAttribute('value');
+        let s = await api('POST', '/api/persons/faces/audit', { apply: false });
+        while (s.running) {
+          barLabel.textContent = t('people.faceCheckRunning', { n: s.checked, total: s.total });
+          if (s.total) bar.value = s.checked / s.total;
+          await new Promise((r) => setTimeout(r, 2000));
+          s = await api('GET', '/api/persons/faces/audit');
+        }
+        if (s.error) throw new Error(s.error);
+        barBox.hidden = true;
+        if (!s.flagged) return toast(t('people.faceCheckNone'));
+        const reasons = Object.entries(s.byReason).map(([k, v]) => `${k} ${v}`).join(', ');
+        if (!confirm(t('people.faceCheckAsk', { flagged: s.flagged, persons: s.persons, reasons }))) return;
+        const a = await api('POST', '/api/persons/faces/audit', { apply: true });
+        toast(t('people.faceCheckDone', a));
+        refreshBadges();
+        loadPeople(kind);
+      } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { faceCheck.disabled = false; }
+    },
+  }, t('people.faceCheck')) : null;
+  box.append(run, ...(audit ? [audit] : []), ...(faceCheck ? [faceCheck] : []), barBox);
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
