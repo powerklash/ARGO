@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as secrets from '../../lib/secrets.js';
+import { isV8, parseV8, decodeV8 } from '../../lib/eufy-v8-image.js';
 
 const DATA = path.resolve(process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data'));
 const SESSION = path.join(DATA, 'eufy-session.json');
@@ -63,12 +64,35 @@ async function run() {
   const { decodeImage } = await import(pathToFileURL(path.join(libDir, 'http', 'utils.js')).href);
   let cloud = null;
   try { cloud = secrets.readSecretFile(path.join(DATA, 'eufy-cloud.json'))?.data; } catch { cloud = null; }
+  // Anteprime nel formato nuovo "v8_eufysecurity:": si aprono con la chiave ellittica (ecc_private_key) del cifrario dell'account,
+  // che si chiede al cloud una volta per cifrario (l'elenco delle stazioni serve per l'id dell'amministratore).
+  const eccKeys = new Map();
+  let accountLoaded = false;
+  const eccKey = async (keyId, stationSn) => {
+    const cacheKey = `${stationSn}:${keyId}`;
+    if (eccKeys.has(cacheKey)) return eccKeys.get(cacheKey);
+    if (!accountLoaded) { api.connected = true; await api.refreshAllData(); accountLoaded = true; }
+    const hub = api.getHubs()?.[stationSn];
+    const userId = hub?.member?.admin_user_id;
+    if (!userId) throw new Error('stazione non trovata nell\u2019account Eufy per la chiave dell\u2019anteprima');
+    const cipher = await api.getCipher(keyId, userId);
+    if (!cipher?.ecc_private_key) throw new Error('il cifrario ' + keyId + ' non ha la chiave ellittica');
+    eccKeys.set(cacheKey, cipher.ecc_private_key);
+    return cipher.ecc_private_key;
+  };
   const fetchPic = async (m) => {
-    const did = cloud?.stations?.[m.station_sn]?.did || cloud?.stations?.[m.device_sn]?.did;
-    if (!did || !m.pic_url) throw new Error(did ? 'senza immagine' : 'identificativo P2P non trovato per ' + (m.station_sn || m.device_sn));
+    if (!m.pic_url) throw new Error('senza immagine');
     const r = await api.request({ method: 'GET', endpoint: m.pic_url, responseType: 'buffer' }, true);
     if (r.status !== 200) throw new Error('HTTP ' + r.status);
-    const img = decodeImage(did, Buffer.from(r.data));
+    const raw = Buffer.from(r.data);
+    if (isV8(raw)) {
+      const h = parseV8(raw);
+      const key = await eccKey(h.keyId, m.station_sn || h.stationSerial);
+      return decodeV8(raw, key).toString('base64');
+    }
+    const did = cloud?.stations?.[m.station_sn]?.did || cloud?.stations?.[m.device_sn]?.did;
+    if (!did) throw new Error('identificativo P2P non trovato per ' + (m.station_sn || m.device_sn));
+    const img = decodeImage(did, raw);
     if (!(img.length > 500 && img[0] === 0xff && img[1] === 0xd8)) throw new Error('formato inatteso (' + img.length + ' byte, inizio ' + img.subarray(0, 24).toString('hex') + ')');
     return img.toString('base64');
   };
