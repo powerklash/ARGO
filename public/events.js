@@ -231,6 +231,9 @@ const groupOf = (p) => (!p.species ? 'people' : VEHICLE_SPECIES.has(p.species) ?
 let results = [];
 let tab = 'events';
 let personFilter = null;
+let sortAsc = false; // ordine dell'elenco: false = dal più recente
+let emptyMode = false; // elenco dei video dove non è stato riconosciuto nulla
+let emptyImported = false; // ...compresi i video importati da USB
 let tags = []; // tag di filtro scelti: { g: 'kind'|'vtype'|'color'|'subject', v, label }
 let focusCam = null;
 const openSamples = new Set(); // soggetti con l'elenco delle immagini aperto
@@ -659,6 +662,8 @@ async function runSearch(reset = true) {
   const of = (g) => tags.filter((x) => x.g === g).map((x) => x.v).join(',');
   for (const [g, key] of [['kind', 'kinds'], ['vtype', 'vtypes'], ['color', 'colors'], ['subject', 'subjects']]) if (of(g)) q.set(key, of(g));
   if (personFilter) q.set('person', personFilter);
+  if (sortAsc) q.set('order', 'asc');
+  if (emptyMode) { q.set('empty', '1'); if (emptyImported) q.set('imported', '1'); }
   q.set('limit', '48');
   q.set('offset', reset ? '0' : String(results.length));
   const r = await api('GET', `/api/events?${q}`);
@@ -698,9 +703,27 @@ function buildEventsTab() {
     paintTags();
     go();
   };
-  const form = el('form', { class: 'ev-form', onsubmit: go }, input, cam, add, el('button', { class: 'primary', type: 'submit' }, t('ev.go')));
+  const sortBtn = el('button', { type: 'button', id: 'ev-sort' });
+  const paintSort = () => { sortBtn.textContent = sortAsc ? `↑ ${t('ev.sortOld')}` : `↓ ${t('ev.sortNew')}`; sortBtn.title = t('ev.sortTitle'); };
+  sortBtn.onclick = () => { sortAsc = !sortAsc; paintSort(); go(); };
+  paintSort();
+  const emptyBtn = el('button', { type: 'button', id: 'ev-empty-btn', hidden: !isAdmin(), title: t('ev.emptyTitle') });
+  const emptyOpt = el('label', { class: 'ev-emptyopt', hidden: true }, el('input', { type: 'checkbox', onchange: (e) => { emptyImported = e.target.checked; go(); } }), ` ${t('ev.emptyImported')}`);
+  const emptyNote = el('p', { class: 'note', hidden: true }, t('ev.emptyNote'));
+  const paintEmpty = () => {
+    emptyBtn.textContent = `${emptyMode ? '✓ ' : ''}${t('ev.emptyBtn')}`;
+    emptyBtn.classList.toggle('primary', emptyMode);
+    emptyOpt.hidden = emptyNote.hidden = !emptyMode;
+  };
+  emptyBtn.onclick = () => {
+    emptyMode = !emptyMode;
+    if (emptyMode) { selectMode = true; selected.clear(); tags = []; paintTags(); } else { selectMode = false; selected.clear(); }
+    paintEmpty(); renderBulk(); go();
+  };
+  paintEmpty();
+  const form = el('form', { class: 'ev-form', onsubmit: go }, input, cam, add, sortBtn, emptyBtn, el('button', { class: 'primary', type: 'submit' }, t('ev.go')));
   cam.onchange = go;
-  return el('section', { id: 'ev-tab-events' }, form, tagBox, el('div', { id: 'ev-chips', class: 'chips' }), el('div', { id: 'ev-bulk', class: 'ev-bulk' }),
+  return el('section', { id: 'ev-tab-events' }, form, emptyNote, emptyOpt, tagBox, el('div', { id: 'ev-chips', class: 'chips' }), el('div', { id: 'ev-bulk', class: 'ev-bulk' }),
     el('div', { class: 'ev-split' },
       el('div', { id: 'ev-listwrap', class: 'ev-listwrap' },
         el('div', { id: 'ev-results', class: 'ev-grid' }), el('p', { id: 'ev-empty', class: 'note', hidden: true }, t('ev.none')),
