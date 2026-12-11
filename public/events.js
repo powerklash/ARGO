@@ -750,7 +750,7 @@ async function loadPeople(kind = 'people') {
         const move = el('select', { class: 'mini' }, new Option(t('people.sampleMove'), ''), ...others(p).map((o) => new Option(o.name || `${t('people.unknown')} #${o.id}`, o.id)), new Option(t('people.sampleNew'), 'new'));
         move.onchange = async () => {
           if (!move.value) return;
-          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadSamples(); /* l'elenco resta aperto per spostare le altre */ } catch (err) { toast(errorText(err), { kind: 'err' }); }
+          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadPeople(kind); /* ricarica conteggi e miniature di tutte le schede; gli elenchi già aperti restano aperti */ } catch (err) { toast(errorText(err), { kind: 'err' }); }
         };
         return el('div', { class: 'sample' },
           f.crop ? el('img', { src: `/media/${f.crop}`, alt: '', loading: 'lazy', onclick: () => showImage(f.crop, f.snapshot) }) : el('div', { class: 'noimg' }, '·'),
@@ -760,7 +760,7 @@ async function loadPeople(kind = 'people') {
             type: 'button', class: 'danger mini', title: t('people.sampleRemove'),
             onclick: async () => {
               if (!confirm(t('people.sampleConfirm'))) return;
-              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadSamples(); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadPeople(kind); } catch (err) { toast(errorText(err), { kind: 'err' }); }
             },
           }, '✕ ' + t('people.sampleRemove')));
       };
@@ -787,7 +787,8 @@ async function loadPeople(kind = 'people') {
   // oppure affiancate (registrati a sinistra, da identificare a destra, ognuna con il proprio scorrimento).
   const group = people.filter((p) => groupOf(p) === kind);
   const named = group.filter((p) => p.name);
-  const unknown = group.filter((p) => !p.name).sort((a, b) => !!b.suggestId - !!a.suggestId);
+  if (focusId != null && !group.some((p) => p.id === focusId && p.name)) { focusId = null; focusSim = new Map(); }
+  const unknown = group.filter((p) => !p.name).sort((a, b) => (focusSim.has(b.id) - focusSim.has(a.id)) || ((focusSim.get(a.id)?.rank ?? 0) - (focusSim.get(b.id)?.rank ?? 0)) || (!!b.suggestId - !!a.suggestId));
   for (const k of Object.keys(unknownBy)) unknownBy[k] = people.filter((p) => groupOf(p) === k && !p.name).length;
   paintBadges();
   const byId = new Map(group.map((p) => [p.id, p]));
@@ -860,6 +861,11 @@ async function loadPeople(kind = 'people') {
     const node = card(p);
     node.dataset.id = p.id;
     node.classList.add(unk ? 'unk' : 'reg');
+    if (unk && focusSim.has(p.id)) {
+      const thr = ({ people: (state.settings?.recognition || {}).faceThreshold || 0.363, pets: (state.settings?.recognition || {}).petThreshold || 0.82, vehicles: (state.settings?.recognition || {}).vehicleThreshold || 0.85 })[groupOf(p)];
+      node.classList.add('simto');
+      node.append(el('div', { class: 'simbadge' }, t('people.simTo', { name: byId.get(focusId)?.name || '', n: Math.min(99, Math.max(0, Math.round((focusSim.get(p.id).sim / thr) * 100))) })));
+    }
     const thumb = node.firstElementChild;
     const ck = el('input', {
       type: 'checkbox', class: 'pick', checked: picked.has(p.id),
@@ -878,6 +884,13 @@ async function loadPeople(kind = 'people') {
       });
       thumb.addEventListener('dragend', () => { dragIds = null; for (const c of $$('.person.drop', box)) c.classList.remove('drop'); });
     } else {
+      node.classList.toggle('focus', p.id === focusId);
+      node.addEventListener('click', async (ev) => {
+        if (ev.target.closest('input, select, button, a, .samples, .suggest')) return;
+        if (focusId === p.id) { focusId = null; focusSim = new Map(); return loadPeople(kind); }
+        try { focusSim = new Map((await api('GET', `/api/persons/${p.id}/similar`)).map((r, i) => [r.id, { sim: r.sim, rank: i }])); focusId = p.id; } catch { return; }
+        loadPeople(kind);
+      });
       node.addEventListener('dragover', (ev) => { if (!dragIds) return; ev.preventDefault(); node.classList.add('drop'); });
       node.addEventListener('dragleave', (ev) => { if (!node.contains(ev.relatedTarget)) node.classList.remove('drop'); });
       node.addEventListener('drop', (ev) => {
@@ -895,7 +908,7 @@ async function loadPeople(kind = 'people') {
   const head = (key, n, extra) => el('h4', { class: 'grp' }, `${t(key)} `, el('span', { class: 'cnt' }, String(n)), extra || null);
   const tools = el('div', { class: 'people-tools' },
     isPhone() ? null : el('button', { type: 'button', class: 'mini', onclick: () => { pref.set('peopleSplit', split ? '0' : '1'); loadPeople(kind); } }, t(split ? 'people.stack' : 'people.split')),
-    named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint')) : null);
+    named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint'), ' ', t('people.focusHint')) : null);
   box.append(
     tools,
     pickBar,
@@ -947,11 +960,57 @@ async function loadPeople(kind = 'people') {
       } catch (err) { toast(errorText(err), { kind: 'err' }); } finally { run.disabled = false; }
     },
   }, t('people.reprocess'));
-  box.append(run, barBox);
+  // Solo nella scheda Animali: toglie le immagini in cui in realtà c'è una persona (errori del riconoscimento).
+  const audit = kind === 'pets' ? el('button', {
+    type: 'button',
+    onclick: async () => {
+      audit.disabled = true;
+      try {
+        barBox.hidden = false; bar.removeAttribute('value'); barLabel.textContent = t('people.auditRunning');
+        const r = await api('POST', '/api/persons/pets/audit', { apply: false });
+        if (!r.wrong) return done('people.auditNone');
+        if (!confirm(t('people.auditAsk', r))) { barBox.hidden = true; return; }
+        const a = await api('POST', '/api/persons/pets/audit', { apply: true });
+        toast(t('people.auditDone', a));
+        refreshBadges();
+        loadPeople(kind);
+        if (a.requeued) { barLabel.textContent = t('people.preparing'); watch(); } else barBox.hidden = true;
+      } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { audit.disabled = false; }
+    },
+  }, t('people.audit')) : null;
+  // Solo nella scheda Persone: controlla i volti già salvati (profili, sfocati, mescolati ad altre persone) e toglie quelli sbagliati.
+  const faceCheck = kind === 'people' ? el('button', {
+    type: 'button',
+    onclick: async () => {
+      faceCheck.disabled = true;
+      try {
+        barBox.hidden = false; bar.removeAttribute('value');
+        let s = await api('POST', '/api/persons/faces/audit', { apply: false });
+        while (s.running) {
+          barLabel.textContent = t('people.faceCheckRunning', { n: s.checked, total: s.total });
+          if (s.total) bar.value = s.checked / s.total;
+          await new Promise((r) => setTimeout(r, 2000));
+          s = await api('GET', '/api/persons/faces/audit');
+        }
+        if (s.error) throw new Error(s.error);
+        barBox.hidden = true;
+        if (!s.flagged) return toast(t('people.faceCheckNone'));
+        const reasons = Object.entries(s.byReason).map(([k, v]) => `${k} ${v}`).join(', ');
+        if (!confirm(t('people.faceCheckAsk', { flagged: s.flagged, persons: s.persons, reasons }))) return;
+        const a = await api('POST', '/api/persons/faces/audit', { apply: true });
+        toast(t('people.faceCheckDone', a));
+        refreshBadges();
+        loadPeople(kind);
+      } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { faceCheck.disabled = false; }
+    },
+  }, t('people.faceCheck')) : null;
+  box.append(run, ...(audit ? [audit] : []), ...(faceCheck ? [faceCheck] : []), barBox);
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
 let reprocessTimer = null;
+let focusId = null; // registrato scelto: in cima ai "da identificare" i più somiglianti
+let focusSim = new Map(); // id da identificare -> somiglianza (0-1) rispetto al registrato scelto
 const picked = new Set(); // soggetti da identificare scelti per essere uniti insieme
 const unknownBy = { people: 0, pets: 0, vehicles: 0 };
 let unseen = 0;

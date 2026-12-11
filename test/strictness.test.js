@@ -22,3 +22,15 @@ test('animali e volti: più alto il livello, più devono essere evidenti', () =>
   assert.equal(faceVisible({ w: 30, score: 0.9 }, 2), true);
   assert.equal(faceVisible({ w: 30, score: 0.9 }, 4), false);
 });
+
+test('un «animale» che coincide con una persona viene scartato; un cane in braccio resta se è più sicuro', async () => {
+  const { dropPeopleAsAnimals } = await import('../lib/strictness.js');
+  const person = { cls: 'person', score: 0.8, x: 100, y: 100, w: 200, h: 400 };
+  const fakeCat = { cls: 'cat', score: 0.45, x: 110, y: 120, w: 190, h: 380 };
+  const crouched = { cls: 'dog', score: 0.5, x: 120, y: 300, w: 120, h: 150 }; // dentro la persona, meno sicuro
+  const held = { cls: 'dog', score: 0.9, x: 120, y: 300, w: 120, h: 150 }; // dentro la persona, più sicuro
+  const far = { cls: 'dog', score: 0.6, x: 700, y: 300, w: 120, h: 100 };
+  const out = dropPeopleAsAnimals([person, fakeCat, crouched, held, far]);
+  assert.deepEqual(out, [person, held, far]);
+  assert.deepEqual(dropPeopleAsAnimals([fakeCat]), [fakeCat]); // nessuna persona: non cambia nulla
+});
