@@ -2,7 +2,7 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
-## Unreleased
+## 2026.12.2 — 2026-12-11
 
 ### Changed
 - Eufy wake key: when the renewal of the key that wakes battery cameras fails, the log now shows the line with the error instead of the last line of Node's output ("Node.js v22.x").
