@@ -734,12 +734,13 @@ async function loadPeople(kind = 'people') {
       el('button', { type: 'button', onclick: async () => { await api('POST', `/api/persons/${p.id}/suggestion`, { accept: false }); loadPeople(kind); } }, t('people.sameNo')));
     // Auto riconoscimento (solo persone con nome): disponibile con abbastanza immagini confermate.
     const autoMin = p.autoMin || 8;
-    const autoOk = groupOf(p) === 'people' && !!p.name && p.faces >= autoMin;
-    const auto = groupOf(p) === 'people' && p.name && el('label', { class: 'auto-rec', title: t('people.autoHint', { min: autoMin }) },
+    const autoOk = !!p.name && p.faces >= autoMin;
+    const objAuto = groupOf(p) !== 'people';
+    const auto = p.name && el('label', { class: 'auto-rec', title: t(objAuto ? 'people.autoObjHint' : 'people.autoHint', { min: autoMin }) },
       el('input', { type: 'checkbox', checked: !!p.autoRecognize && autoOk, disabled: !autoOk, onchange: async (e) => {
         try { await api('POST', `/api/persons/${p.id}/auto`, { on: e.target.checked }); loadPeople(kind); } catch (err) { e.target.checked = !e.target.checked; toast(errorText(err), { kind: 'err' }); }
       } }),
-      el('span', {}, autoOk ? t('people.auto') : t('people.autoNeed', { min: autoMin, n: p.faces })));
+      el('span', {}, autoOk ? t(objAuto ? 'people.autoObj' : 'people.auto') : t('people.autoNeed', { min: autoMin, n: p.faces })));
     // Immagini imparate da questo soggetto: da qui si tolgono o si spostano quelle assegnate per errore.
     const samples = el('div', { class: 'samples', hidden: true });
     const loadSamples = async () => {
