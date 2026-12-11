@@ -2,28 +2,20 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
-## Unreleased
+## 2026.12.3 — 2026-12-11
 
 ### Added
 - Top bar: when Argo is opened on the server's own screen (localhost), it shows "address:port" to open Argo from other devices (`GET /api/host-info`; nothing is shown to devices already on the network or behind a reverse proxy).
 - Events: a button to sort the list from newest or from oldest (the choice applies to the filtered list too; `order=asc` on `GET /api/events`).
 - Events → "Videos with nothing detected" (admins): lists motion-only events with no person, animal, vehicle or plate recognised, in selection mode, so they can be kept (do nothing) or deleted (with the usual confirmation, never automatic). Videos imported from USB are left out unless "Include videos imported from USB" is ticked (`empty=1`, `imported=1`).
-
-### Changed
-- "Check faces", "Check vehicles" and "Check pets" now sort out the images instead of only deleting them. Every profile is compared with the majority of its own images (median similarity, so a few wrong ones do not skew it): an image that looks like another profile is moved there if that profile exists, otherwise into a new unnamed subject among the ones to identify (one per profile it came from); images that are unusable (side views and blurry faces, cut-off or tiny vehicles, pet images showing a person) are still removed. Nothing changes until you confirm, and the question tells how many images are moved and how many removed. Events are kept.
-
-### Changed
-- People → Pets → "Check pets (remove people)" now works like "Check faces" and "Check vehicles": it runs in the background and the progress fills the button ("N of M"), instead of a separate bar.
-
-### Added
 - Update from GitHub: every evening Argo checks the newest `vYYYY.M.N` tag of the repository (`lib/updates.js`; also at start-up if the last check is older than 20 hours; silent when offline; can be turned off in Settings → Updates). Administrators see a "New version …" button in the top bar that shows the release notes and, after confirmation, updates Argo. The app only leaves a request with the tag it found; the root service `argo-update` (path unit `argo-update.path`, installed by `install.sh`, also usable by hand as `argo-update vYYYY.M.N`) re-validates it, downloads that tag from `github.com/powerklash/ARGO`, backs up app, configuration, service files and database (`/var/lib/argo-update/backups`, last 3 kept), runs the new `install.sh --update`, checks the service answers and otherwise restores the backup. Never updates by itself.
 - Vehicles are now recognised (and their images learned) only when the whole vehicle is in view: a vehicle cut by the image edge, or smaller than 1% of the image, no longer creates or feeds a vehicle subject (the event is still flagged as a vehicle event). Too many small, unusable pieces were being recognised.
 - People → Vehicles → "Check vehicles": a background check of the images already learned; those that, re-detected on the event image, would now be cut off or too small are listed and, after confirmation, removed (named vehicles are never deleted) and the events re-analysed with the new rule. The progress fills the button.
-
-### Added
 - Auto recognition now also for named **pets and vehicles** (People → Pets / Vehicles), same switch as for people: with at least 8 confirmed images, an animal or vehicle that looks like this one slightly below the similarity threshold (up to 0.03 below, no other named one almost as close) is assigned without the "Looks like X. Same one?" question. Such matches link the event to the subject but are not stored as new reference images, so the subject cannot drift.
 
 ### Changed
+- "Check faces", "Check vehicles" and "Check pets" now sort out the images instead of only deleting them. Every profile is compared with the majority of its own images (median similarity, so a few wrong ones do not skew it): an image that looks like another profile is moved there if that profile exists, otherwise into a new unnamed subject among the ones to identify (one per profile it came from); images that are unusable (side views and blurry faces, cut-off or tiny vehicles, pet images showing a person) are still removed. Nothing changes until you confirm, and the question tells how many images are moved and how many removed. Events are kept.
+- People → Pets → "Check pets (remove people)" now works like "Check faces" and "Check vehicles": it runs in the background and the progress fills the button ("N of M"), instead of a separate bar.
 - People → "Check faces": the progress now fills the button itself, with "N of M" inside it, instead of a separate bar.
 - "Check faces" also flags a face that is closer to another named person's centroid than to the centroid of its own person's other faces (margin 0.03), or that barely resembles it (below 0.2). Each person's profile is cleaned first (`personCore` in `lib/face-match.js`: far faces are left out and the average is recomputed a few times), so a group of wrong faces that look alike no longer pulls the profile or hides itself. Nothing is removed without the confirmation.
 - `node tools/face-centroids.mjs Name…` (read-only) lists, for the given people, each face's similarity to its own cleaned profile and to the closest other person's, and whether "Check faces" would flag it.
