@@ -4,6 +4,9 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Changed
+- People → Pets → "Check pets (remove people)" now works like "Check faces" and "Check vehicles": it runs in the background and the progress fills the button ("N of M"), instead of a separate bar.
+
 ### Added
 - Vehicles are now recognised (and their images learned) only when the whole vehicle is in view: a vehicle cut by the image edge, or smaller than 1% of the image, no longer creates or feeds a vehicle subject (the event is still flagged as a vehicle event). Too many small, unusable pieces were being recognised.
 - People → Vehicles → "Check vehicles": a background check of the images already learned; those that, re-detected on the event image, would now be cut off or too small are listed and, after confirmation, removed (named vehicles are never deleted) and the events re-analysed with the new rule. The progress fills the button.
