@@ -966,17 +966,28 @@ async function loadPeople(kind = 'people') {
     type: 'button',
     onclick: async () => {
       audit.disabled = true;
+      const idle = t('people.audit');
+      const fill = (p, label) => { audit.style.setProperty('--fill', `${Math.round(p * 100)}%`); audit.textContent = label; };
       try {
-        barBox.hidden = false; bar.removeAttribute('value'); barLabel.textContent = t('people.auditRunning');
-        const r = await api('POST', '/api/persons/pets/audit', { apply: false });
-        if (!r.wrong) return done('people.auditNone');
-        if (!confirm(t('people.auditAsk', r))) { barBox.hidden = true; return; }
+        audit.classList.add('fillbtn');
+        fill(0, t('people.auditRunning', { n: 0, total: '…' }));
+        let s = await api('POST', '/api/persons/pets/audit', { apply: false });
+        while (s.running) {
+          fill(s.total ? s.checked / s.total : 0, t('people.auditRunning', { n: s.checked, total: s.total }));
+          await new Promise((r) => setTimeout(r, 2000));
+          s = await api('GET', '/api/persons/pets/audit');
+        }
+        if (s.error) throw new Error(s.error);
+        if (!s.wrong) return toast(t('people.auditNone'));
+        if (!confirm(t('people.auditAsk', s))) return;
         const a = await api('POST', '/api/persons/pets/audit', { apply: true });
         toast(t('people.auditDone', a));
         refreshBadges();
         loadPeople(kind);
-        if (a.requeued) { barLabel.textContent = t('people.preparing'); watch(); } else barBox.hidden = true;
-      } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { audit.disabled = false; }
+        if (a.requeued) watch();
+      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally {
+        audit.classList.remove('fillbtn'); audit.style.removeProperty('--fill'); audit.textContent = idle; audit.disabled = false;
+      }
     },
   }, t('people.audit')) : null;
   // Solo nella scheda Persone: controlla i volti già salvati (profili, sfocati, mescolati ad altre persone) e toglie quelli sbagliati.
