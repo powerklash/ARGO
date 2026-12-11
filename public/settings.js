@@ -5,6 +5,7 @@ import { t, LANGS, getLang, setLang } from './i18n.js';
 import { state, $, api, el, toast, pref, errorText, isAdmin } from './state.js';
 import { networkSection, networkPending } from './network.js';
 import { usbSection } from './usb.js';
+import { updateSection } from './update.js';
 import { importSection } from './import.js';
 import { pushSection } from './push.js';
 
@@ -781,6 +782,7 @@ async function build() {
   body.append(section(t('set.sysAlerts'), el('p', { class: 'note' }, t('set.sysAlertsHint')), al.enabled.node,
     el('div', { class: 'checks' }, Object.values(al.kinds).map((k) => k.node)),
     row(t('set.alDiskGb'), al.gb), row(t('set.alDiskPct'), al.pct), row(t('set.alOffline'), al.offline), row(t('set.alBattery'), al.battery)));
+  body.append(updateSection());
   body.append(bugReportSection());
 
   // Salvataggio
