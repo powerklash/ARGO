@@ -4,6 +4,9 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Added
+- Auto recognition is now available for named pets and vehicles too (same switch as for people, with at least 8 confirmed images): a pet or vehicle with it on also receives events slightly below the similarity threshold, without those becoming new samples.
+
 ### Changed
 - People → "Check faces": the progress now fills the button itself, with "N of M" inside it, instead of a separate bar.
 - "Check faces" also flags a face that is closer to another named person's centroid than to the centroid of its own person's other faces (margin 0.03), or that barely resembles it (below 0.2). Each person's profile is cleaned first (`personCore` in `lib/face-match.js`: far faces are left out and the average is recomputed a few times), so a group of wrong faces that look alike no longer pulls the profile or hides itself. Nothing is removed without the confirmation.
