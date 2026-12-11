@@ -69,3 +69,17 @@ test('auto riconoscimento: accetta poco sotto soglia solo se la persona lo ha at
   assert.equal(autoAccepts(matchPerson(probe, rival, thr), thr), false); // rivale con nome quasi pari: ambiguo
   assert.ok(MIN_AUTO_SAMPLES >= 2);
 });
+
+import { learnsSample, SAMPLE_MARGIN } from '../lib/face-match.js';
+test('persona con nome: un volto appena sopra la soglia non diventa un campione; senza nome sì', () => {
+  assert.equal(learnsSample(0.4, 0.363, true), false);
+  assert.equal(learnsSample(0.363 + SAMPLE_MARGIN, 0.363, true), true);
+  assert.equal(learnsSample(0.4, 0.363, false), true);
+});
+
+test('un volto poco sicuro per il rilevatore non identifica', () => {
+  const front = [[40, 50], [72, 50], [56, 60], [44, 80], [68, 80]];
+  const noisy = new Float32Array(3 * 112 * 112).map((_, i) => (i * 7919) % 255);
+  assert.equal(faceQuality(front, noisy, 0.7).reason, 'unsure');
+  assert.equal(faceQuality(front, noisy, 0.95).ok, true);
+});
