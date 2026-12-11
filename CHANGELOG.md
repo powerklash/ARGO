@@ -5,6 +5,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ## Unreleased
 
 ### Added
+- Vehicles → "Check vehicles": removes the saved vehicle images that show only a part (cut by the image edge, small or low-confidence), after confirmation. New vehicles are now identified only when they are whole (not touching the edge, confident, at least 1% of the image), so partial detections no longer create tiny unusable vehicles.
 - Auto recognition now also for named **pets and vehicles** (People → Pets / Vehicles), same switch as for people: with at least 8 confirmed images, an animal or vehicle that looks like this one slightly below the similarity threshold (up to 0.03 below, no other named one almost as close) is assigned without the "Looks like X. Same one?" question. Such matches link the event to the subject but are not stored as new reference images, so the subject cannot drift.
 
 ### Changed

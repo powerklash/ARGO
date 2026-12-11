@@ -979,35 +979,39 @@ async function loadPeople(kind = 'people') {
       } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { audit.disabled = false; }
     },
   }, t('people.audit')) : null;
-  // Solo nella scheda Persone: controlla i volti già salvati (profili, sfocati, mescolati ad altre persone) e toglie quelli sbagliati.
-  const faceCheck = kind === 'people' ? el('button', {
-    type: 'button',
-    onclick: async () => {
-      faceCheck.disabled = true;
-      const idle = t('people.faceCheck');
-      const fill = (p, label) => { faceCheck.style.setProperty('--fill', `${Math.round(p * 100)}%`); faceCheck.textContent = label; };
-      try {
-        faceCheck.classList.add('fillbtn');
-        fill(0, t('people.faceCheckRunning', { n: 0, total: '…' }));
-        let s = await api('POST', '/api/persons/faces/audit', { apply: false });
-        while (s.running) {
-          fill(s.total ? s.checked / s.total : 0, t('people.faceCheckRunning', { n: s.checked, total: s.total }));
-          await new Promise((r) => setTimeout(r, 2000));
-          s = await api('GET', '/api/persons/faces/audit');
+  // Controlli con il tasto che si riempie: Persone (volti di profilo, sfocati o di altri) e Veicoli (solo un pezzo del veicolo).
+  const checkButton = (prefix, url) => {
+    const btn = el('button', {
+      type: 'button',
+      onclick: async () => {
+        btn.disabled = true;
+        const idle = t(`people.${prefix}`);
+        const fill = (p, label) => { btn.style.setProperty('--fill', `${Math.round(p * 100)}%`); btn.textContent = label; };
+        try {
+          btn.classList.add('fillbtn');
+          fill(0, t(`people.${prefix}Running`, { n: 0, total: '…' }));
+          let s = await api('POST', url, { apply: false });
+          while (s.running) {
+            fill(s.total ? s.checked / s.total : 0, t(`people.${prefix}Running`, { n: s.checked, total: s.total }));
+            await new Promise((r) => setTimeout(r, 2000));
+            s = await api('GET', url);
+          }
+          if (s.error) throw new Error(s.error);
+          if (!s.flagged) return toast(t(`people.${prefix}None`));
+          const reasons = Object.entries(s.byReason).map(([k, v]) => `${k} ${v}`).join(', ');
+          if (!confirm(t(`people.${prefix}Ask`, { flagged: s.flagged, persons: s.persons, reasons }))) return;
+          const a = await api('POST', url, { apply: true });
+          toast(t(`people.${prefix}Done`, a));
+          refreshBadges();
+          loadPeople(kind);
+        } catch (err) { toast(errorText(err), { kind: 'err' }); } finally {
+          btn.classList.remove('fillbtn'); btn.style.removeProperty('--fill'); btn.textContent = idle; btn.disabled = false;
         }
-        if (s.error) throw new Error(s.error);
-        if (!s.flagged) return toast(t('people.faceCheckNone'));
-        const reasons = Object.entries(s.byReason).map(([k, v]) => `${k} ${v}`).join(', ');
-        if (!confirm(t('people.faceCheckAsk', { flagged: s.flagged, persons: s.persons, reasons }))) return;
-        const a = await api('POST', '/api/persons/faces/audit', { apply: true });
-        toast(t('people.faceCheckDone', a));
-        refreshBadges();
-        loadPeople(kind);
-      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally {
-        faceCheck.classList.remove('fillbtn'); faceCheck.style.removeProperty('--fill'); faceCheck.textContent = idle; faceCheck.disabled = false;
-      }
-    },
-  }, t('people.faceCheck')) : null;
+      },
+    }, t(`people.${prefix}`));
+    return btn;
+  };
+  const faceCheck = kind === 'people' ? checkButton('faceCheck', '/api/persons/faces/audit') : kind === 'vehicles' ? checkButton('vehCheck', '/api/persons/vehicles/audit') : null;
   box.append(run, ...(audit ? [audit] : []), ...(faceCheck ? [faceCheck] : []), barBox);
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
