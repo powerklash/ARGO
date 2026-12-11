@@ -1116,6 +1116,14 @@ navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type =
   initDonate();
   initUpdate();
   initUsage();
+  // Solo sullo schermo del server (localhost): indirizzo e porta per aprire Argo dagli altri dispositivi.
+  api('GET', '/api/host-info').then((h) => {
+    if (!h?.host || !h.addresses?.length) return;
+    const box = document.getElementById('host-url');
+    box.textContent = `${t('host.open')}: ${h.addresses.map((a) => `${a}:${h.port}`).join(' · ')}`;
+    box.title = h.addresses.map((a) => `${h.scheme}://${a}:${h.port}`).join('\n');
+    box.hidden = false;
+  }).catch(() => {});
   initTimeline();
 
 // ---------- ritorno dall'app messa in secondo piano: i flussi riprendono e l'audio della telecamera scelta torna attivo ----------
