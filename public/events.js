@@ -983,17 +983,18 @@ async function loadPeople(kind = 'people') {
     type: 'button',
     onclick: async () => {
       faceCheck.disabled = true;
+      const idle = t('people.faceCheck');
+      const fill = (p, label) => { faceCheck.style.setProperty('--fill', `${Math.round(p * 100)}%`); faceCheck.textContent = label; };
       try {
-        barBox.hidden = false; bar.removeAttribute('value');
+        faceCheck.classList.add('fillbtn');
+        fill(0, t('people.faceCheckRunning', { n: 0, total: '…' }));
         let s = await api('POST', '/api/persons/faces/audit', { apply: false });
         while (s.running) {
-          barLabel.textContent = t('people.faceCheckRunning', { n: s.checked, total: s.total });
-          if (s.total) bar.value = s.checked / s.total;
+          fill(s.total ? s.checked / s.total : 0, t('people.faceCheckRunning', { n: s.checked, total: s.total }));
           await new Promise((r) => setTimeout(r, 2000));
           s = await api('GET', '/api/persons/faces/audit');
         }
         if (s.error) throw new Error(s.error);
-        barBox.hidden = true;
         if (!s.flagged) return toast(t('people.faceCheckNone'));
         const reasons = Object.entries(s.byReason).map(([k, v]) => `${k} ${v}`).join(', ');
         if (!confirm(t('people.faceCheckAsk', { flagged: s.flagged, persons: s.persons, reasons }))) return;
@@ -1001,7 +1002,9 @@ async function loadPeople(kind = 'people') {
         toast(t('people.faceCheckDone', a));
         refreshBadges();
         loadPeople(kind);
-      } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { faceCheck.disabled = false; }
+      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally {
+        faceCheck.classList.remove('fillbtn'); faceCheck.style.removeProperty('--fill'); faceCheck.textContent = idle; faceCheck.disabled = false;
+      }
     },
   }, t('people.faceCheck')) : null;
   box.append(run, ...(audit ? [audit] : []), ...(faceCheck ? [faceCheck] : []), barBox);

@@ -2,6 +2,13 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Changed
+- People → "Check faces": the progress now fills the button itself, with "N of M" inside it, instead of a separate bar.
+- "Check faces" also flags a face that is closer to another named person's centroid than to the centroid of its own person's other faces (margin 0.03), or that barely resembles it (below 0.2). Each person's profile is cleaned first (`personCore` in `lib/face-match.js`: far faces are left out and the average is recomputed a few times), so a group of wrong faces that look alike no longer pulls the profile or hides itself. Nothing is removed without the confirmation.
+- `node tools/face-centroids.mjs Name…` (read-only) lists, for the given people, each face's similarity to its own cleaned profile and to the closest other person's, and whether "Check faces" would flag it.
+
 ## 2026.12.2 — 2026-12-11
 
 ### Changed
