@@ -4,6 +4,11 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Added
+- Top bar: when Argo is opened on the server's own screen (localhost), it shows "address:port" to open Argo from other devices (`GET /api/host-info`; nothing is shown to devices already on the network or behind a reverse proxy).
+- Events: a button to sort the list from newest or from oldest (the choice applies to the filtered list too; `order=asc` on `GET /api/events`).
+- Events → "Videos with nothing detected" (admins): lists motion-only events with no person, animal, vehicle or plate recognised, in selection mode, so they can be kept (do nothing) or deleted (with the usual confirmation, never automatic). Videos imported from USB are left out unless "Include videos imported from USB" is ticked (`empty=1`, `imported=1`).
+
 ### Changed
 - "Check faces", "Check vehicles" and "Check pets" now sort out the images instead of only deleting them. Every profile is compared with the majority of its own images (median similarity, so a few wrong ones do not skew it): an image that looks like another profile is moved there if that profile exists, otherwise into a new unnamed subject among the ones to identify (one per profile it came from); images that are unusable (side views and blurry faces, cut-off or tiny vehicles, pet images showing a person) are still removed. Nothing changes until you confirm, and the question tells how many images are moved and how many removed. Events are kept.
 

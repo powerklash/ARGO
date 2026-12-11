@@ -715,3 +715,7 @@ input[type=file][hidden] { display: none; }
 .person .auto-rec input { width: auto; margin: 0; }
 /* Pulsante che si riempie come barra di avanzamento (Persone → Controlla i volti) */
 button.fillbtn { background: linear-gradient(to right, rgba(80, 160, 255, .55) var(--fill, 0%), transparent var(--fill, 0%)); }
+
+.host-url { font-size: 12px; color: var(--muted); white-space: nowrap; user-select: all; }
+.host-url b { color: inherit; font-weight: 600; }
+.ev-emptyopt { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; margin-bottom: 6px; }

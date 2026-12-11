@@ -510,6 +510,14 @@ api.post('/api/auth/password', 'session', async ({ req, res, user }) => {
   await auth.changeOwnPassword(user, String(body.current || ''), String(body.next || ''));
   return json(res, 200, { ok: true });
 });
+// Indirizzi per aprire Argo da altri dispositivi: solo a chi la apre dallo schermo del server stesso (localhost), non a
+// chi la apre già dalla rete. Con un reverse proxy (connessione dal proxy, non da localhost) non si mostra nulla.
+api.get('/api/host-info', 'session', ({ req, res }) => {
+  const local = ['127.0.0.1', '::1'].includes(peerIp(req)) && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
+  if (!local) return json(res, 200, { host: false });
+  const addrs = Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
+  return json(res, 200, { host: true, scheme: serverIsTls ? 'https' : 'http', port: PORT, addresses: addrs });
+});
 api.get('/api/cert/info', 'public', ({ res }) => json(res, 200, { available: certDownloadAvailable() }));
 
 // ----- amministrazione -----
