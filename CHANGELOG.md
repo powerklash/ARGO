@@ -4,6 +4,12 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Changed
+- "Check faces", "Check vehicles" and "Check pets" now sort out the images instead of only deleting them. Every profile is compared with the majority of its own images (median similarity, so a few wrong ones do not skew it): an image that looks like another profile is moved there if that profile exists, otherwise into a new unnamed subject among the ones to identify (one per profile it came from); images that are unusable (side views and blurry faces, cut-off or tiny vehicles, pet images showing a person) are still removed. Nothing changes until you confirm, and the question tells how many images are moved and how many removed. Events are kept.
+
+### Changed
+- People → Pets → "Check pets (remove people)" now works like "Check faces" and "Check vehicles": it runs in the background and the progress fills the button ("N of M"), instead of a separate bar.
+
 ### Added
 - Vehicles are now recognised (and their images learned) only when the whole vehicle is in view: a vehicle cut by the image edge, or smaller than 1% of the image, no longer creates or feeds a vehicle subject (the event is still flagged as a vehicle event). Too many small, unusable pieces were being recognised.
 - People → Vehicles → "Check vehicles": a background check of the images already learned; those that, re-detected on the event image, would now be cut off or too small are listed and, after confirmation, removed (named vehicles are never deleted) and the events re-analysed with the new rule. The progress fills the button.

@@ -966,17 +966,28 @@ async function loadPeople(kind = 'people') {
     type: 'button',
     onclick: async () => {
       audit.disabled = true;
+      const idle = t('people.audit');
+      const fill = (p, label) => { audit.style.setProperty('--fill', `${Math.round(p * 100)}%`); audit.textContent = label; };
       try {
-        barBox.hidden = false; bar.removeAttribute('value'); barLabel.textContent = t('people.auditRunning');
-        const r = await api('POST', '/api/persons/pets/audit', { apply: false });
-        if (!r.wrong) return done('people.auditNone');
-        if (!confirm(t('people.auditAsk', r))) { barBox.hidden = true; return; }
+        audit.classList.add('fillbtn');
+        fill(0, t('people.auditRunning', { n: 0, total: '…' }));
+        let r = await api('POST', '/api/persons/pets/audit', { apply: false });
+        while (r.running) {
+          fill(r.total ? r.checked / r.total : 0, t('people.auditRunning', { n: r.checked, total: r.total }));
+          await new Promise((res) => setTimeout(res, 2000));
+          r = await api('GET', '/api/persons/pets/audit');
+        }
+        if (r.error) throw new Error(r.error);
+        if (!r.wrong) return toast(t('people.auditNone'));
+        if (!confirm(t('people.checkAsk', { flagged: r.wrong, subjects: r.subjects, moves: r.moves, removes: r.removes }))) return;
         const a = await api('POST', '/api/persons/pets/audit', { apply: true });
-        toast(t('people.auditDone', a));
+        toast(t('people.checkDone', { requeued: 0, ...a }));
         refreshBadges();
         loadPeople(kind);
-        if (a.requeued) { barLabel.textContent = t('people.preparing'); watch(); } else barBox.hidden = true;
-      } catch (err) { barBox.hidden = true; toast(errorText(err), { kind: 'err' }); } finally { audit.disabled = false; }
+        if (a.requeued) watch();
+      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally {
+        audit.classList.remove('fillbtn'); audit.style.removeProperty('--fill'); audit.textContent = idle; audit.disabled = false;
+      }
     },
   }, t('people.audit')) : null;
   // Solo nella scheda Persone: controlla i volti già salvati (profili, sfocati, mescolati ad altre persone) e toglie quelli sbagliati.
@@ -997,10 +1008,9 @@ async function loadPeople(kind = 'people') {
         }
         if (s.error) throw new Error(s.error);
         if (!s.flagged) return toast(t('people.faceCheckNone'));
-        const reasons = Object.entries(s.byReason).map(([k, v]) => `${k} ${v}`).join(', ');
-        if (!confirm(t('people.faceCheckAsk', { flagged: s.flagged, persons: s.persons, reasons }))) return;
+        if (!confirm(t('people.checkAsk', { flagged: s.flagged, subjects: s.persons, moves: s.moves, removes: s.removes }))) return;
         const a = await api('POST', '/api/persons/faces/audit', { apply: true });
-        toast(t('people.faceCheckDone', a));
+        toast(t('people.checkDone', { requeued: 0, ...a }));
         refreshBadges();
         loadPeople(kind);
       } catch (err) { toast(errorText(err), { kind: 'err' }); } finally {
@@ -1026,9 +1036,9 @@ async function loadPeople(kind = 'people') {
         }
         if (s.error) throw new Error(s.error);
         if (!s.flagged) return toast(t('people.vehCheckNone'));
-        if (!confirm(t('people.vehCheckAsk', { flagged: s.flagged, subjects: s.subjects }))) return;
+        if (!confirm(t('people.checkAsk', { flagged: s.flagged, subjects: s.subjects, moves: s.moves, removes: s.removes }))) return;
         const a = await api('POST', '/api/persons/vehicles/audit', { apply: true });
-        toast(t('people.vehCheckDone', a));
+        toast(t('people.checkDone', { requeued: 0, ...a }));
         refreshBadges();
         loadPeople(kind);
         if (a.requeued) watch();
