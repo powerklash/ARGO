@@ -1,6 +1,6 @@
 {
     "name":  "cam-app",
-    "version":  "2026.12.1",
+    "version":  "2026.12.2",
     "description":  "Argo: local-first multi-camera viewer (Reolink, Eufy P2P, ONVIF, RTSP) with events, smart search and on-device recognition",
     "type":  "module",
     "private":  true,
