@@ -713,3 +713,5 @@ input[type=file][hidden] { display: none; }
 .person .simbadge { grid-column: 1 / -1; font-size: 12px; color: #e8d38a; }
 .person .auto-rec { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted, #aab); }
 .person .auto-rec input { width: auto; margin: 0; }
+/* Pulsante che si riempie come barra di avanzamento (Persone → Controlla i volti) */
+button.fillbtn { background: linear-gradient(to right, rgba(80, 160, 255, .55) var(--fill, 0%), transparent var(--fill, 0%)); }
