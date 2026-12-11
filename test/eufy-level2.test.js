@@ -148,6 +148,13 @@ test('sessione P2P: il blocco 1100 della telecamera diventa la chiave di livello
   assert.equal(json.commandType, 1000);
   assert.equal(json.data.encryptkey, s.rsaModulus);
   assert.ok(/livello 2: chiave pronta/.test(s.summary()));
+
+  // Segnale di vita: comando 1139 con il canale, senza riempire la traccia.
+  got.length = 0;
+  s.heartbeat();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(got.some((m) => m.length > 14 && m.readUInt16LE(8 + 4) === 1139), 'comando 1139 inviato');
+  assert.ok(!/tx 1139/.test(s.summary()));
   s.close();
   cam.close();
 });
