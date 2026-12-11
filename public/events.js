@@ -998,7 +998,7 @@ async function loadPeople(kind = 'people') {
         if (s.error) throw new Error(s.error);
         if (!s.flagged) return toast(t('people.faceCheckNone'));
         const reasons = Object.entries(s.byReason).map(([k, v]) => `${k} ${v}`).join(', ');
-        if (!confirm(t('people.faceCheckAsk', { flagged: s.flagged, persons: s.persons, reasons }))) return;
+        if (!confirm(t('people.faceCheckAsk', { flagged: s.flagged, persons: s.persons, reasons, toMove: s.toMove, toRemove: s.toRemove }))) return;
         const a = await api('POST', '/api/persons/faces/audit', { apply: true });
         toast(t('people.faceCheckDone', a));
         refreshBadges();
@@ -1026,7 +1026,7 @@ async function loadPeople(kind = 'people') {
         }
         if (s.error) throw new Error(s.error);
         if (!s.flagged) return toast(t('people.vehCheckNone'));
-        if (!confirm(t('people.vehCheckAsk', { flagged: s.flagged, subjects: s.subjects }))) return;
+        if (!confirm(t('people.vehCheckAsk', { flagged: s.flagged, subjects: s.subjects, toMove: s.toMove, toRemove: s.toRemove }))) return;
         const a = await api('POST', '/api/persons/vehicles/audit', { apply: true });
         toast(t('people.vehCheckDone', a));
         refreshBadges();
