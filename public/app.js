@@ -7,6 +7,7 @@ import { state, $, $$, api, el, camById, toast, errorText, isAdmin } from './sta
 import './player.js';
 import { streamName } from './stream-name.js';
 import { initDonate } from './donate.js';
+import { initUpdate } from './update.js';
 import { initUsage } from './usage.js';
 import { initTimeline } from './timeline.js';
 import { svgIcon } from './icons.js';
@@ -1113,6 +1114,7 @@ openFromLink(location.search); // aperto dal tocco su una notifica (Argo era chi
 if (location.search) history.replaceState(null, '', location.pathname);
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open' && typeof e.data.url === 'string') openFromLink(new URL(e.data.url, location.origin).search); }); // Argo era già aperto
   initDonate();
+  initUpdate();
   initUsage();
   initTimeline();
 

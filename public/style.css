@@ -715,3 +715,9 @@ input[type=file][hidden] { display: none; }
 .person .auto-rec input { width: auto; margin: 0; }
 /* Pulsante che si riempie come barra di avanzamento (Persone → Controlla i volti) */
 button.fillbtn { background: linear-gradient(to right, rgba(80, 160, 255, .55) var(--fill, 0%), transparent var(--fill, 0%)); }
+
+/* Avviso di nuova versione (barra in alto, solo amministratore) */
+#update-spot:empty { display: none; }
+.update-btn { background: #2f81f7; color: #fff; border-color: #1f6feb; font-weight: 600; }
+.upd-notes { max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0 0 10px; padding: 8px 10px; background: #0003; border: 1px solid var(--border); border-radius: 8px; font: 12px/1.45 inherit; }
+.upd-foot { justify-content: flex-end; margin-top: 12px; }
