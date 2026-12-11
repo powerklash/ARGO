@@ -46,6 +46,7 @@ import { listUsb, validateUsb } from './lib/usbdisks.js';
 import * as battery from './lib/battery.js';
 import * as hazard from './lib/hazard.js';
 import * as sysAlerts from './lib/alerts.js';
+import * as updates from './lib/updates.js';
 import * as secrets from './lib/secrets.js';
 import * as live from './lib/live-connections.js';
 import * as mdi from './lib/mdi.js';
@@ -737,6 +738,42 @@ const usbDo = (action, verb) => async ({ req, res, user }) => {
 api.get('/api/admin/usb', 'admin', ({ res }) => json(res, 200, usbState()));
 api.post('/api/admin/usb/mount', 'admin', usbDo('mount', 'montaggio'));
 api.post('/api/admin/usb/umount', 'admin', usbDo('umount', 'smontaggio'));
+// Aggiornamento di Argo da GitHub (argo-update, root): stesso schema. L'app controlla ogni sera l'ultima versione (lib/updates.js) e,
+// solo quando l'amministratore conferma, lascia in DATA/update-request il solo tag (vANNO.MESE.NUMERO) di quella che ha trovato.
+// L'unità argo-update.path avvia "argo-update --request", che riconvalida il tag, scarica da github.com il pacchetto di QUEL tag
+// (indirizzo e repository stanno nello script, non nella richiesta), fa la copia di sicurezza, applica install.sh --update, verifica
+// che il servizio riparta e altrimenti ripristina la copia. L'esito sta in UPDATE_STATUS_DIR.
+const updateAvailable = () => process.env.UPDATE_HELPER === '1';
+const updateRequestFile = path.join(DATA, 'update-request');
+const UPDATE_STATUS_DIR = process.env.UPDATE_STATUS_DIR || '/var/lib/argo-update';
+const updateState = () => {
+  const st = readJson(path.join(UPDATE_STATUS_DIR, 'update-status.json'));
+  return {
+    ...updates.getState(),
+    helper: updateAvailable(),
+    requestPending: fs.existsSync(updateRequestFile),
+    status: st && typeof st === 'object' ? {
+      // "in corso" da oltre 40 minuti: il servizio di aggiornamento si è interrotto (riavvio del sistema…), non blocca più nulla
+      state: st.state === 'running' && Date.now() - Date.parse(st.at) > 40 * 60_000 ? 'failed' : ['running', 'done', 'failed'].includes(st.state) ? st.state : 'failed',
+      step: String(st.step || '').slice(0, 20), tag: String(st.tag || '').slice(0, 20), from: String(st.from || '').slice(0, 20),
+      at: String(st.at || '').slice(0, 30), error: String(st.error || '').slice(0, 20), rolledBack: st.rolledBack === true,
+    } : null,
+  };
+};
+api.get('/api/admin/update', 'admin', ({ res }) => json(res, 200, updateState()));
+api.post('/api/admin/update/check', 'admin', async ({ res }) => { await updates.checkNow(); return json(res, 200, updateState()); });
+api.post('/api/admin/update/apply', 'admin', async ({ req, res, user }) => {
+  if (!updateAvailable()) throw new HttpError(400, "L'aggiornamento dall'app non è attivo su questo sistema", 'NOT_SUPPORTED');
+  const cur = updateState();
+  if (cur.requestPending || cur.status?.state === 'running') throw new HttpError(409, "Un aggiornamento è già in corso");
+  const tag = String((await readBody(req)).tag || '');
+  if (!cur.available || !cur.latest || tag !== cur.latest.tag) throw new HttpError(409, 'La versione da installare non è più quella proposta: ricontrolla');
+  const tmp = `${updateRequestFile}.${process.pid}.tmp`; // scritta intera e poi rinominata: root non la vede a metà
+  fs.writeFileSync(tmp, tag, { mode: 0o600 });
+  fs.renameSync(tmp, updateRequestFile);
+  console.log(`[aggiornamento] ${updates.getState().current} → ${tag} richiesto da "${user.username}"`);
+  return json(res, 200, updateState());
+});
 // password per scaricare il certificato dai telefoni
 api.get('/api/admin/cert-password', 'admin', ({ res }) => json(res, 200, { set: auth.certPasswordSet(), tls: certFileOk() }));
 api.put('/api/admin/cert-password', 'admin', async ({ req, res }) => {
@@ -1416,6 +1453,7 @@ front.listen(PORT, HOST, () => {
   battery.start(() => cameras);
   hazard.start(() => cameras, events.raise);
   sysAlerts.start({ getCameras: () => cameras });
+  updates.start(APP_VERSION);
   notify.start({ getCameras: () => cameras });
   events.start({
     getCameras: () => cameras,

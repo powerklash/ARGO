@@ -502,6 +502,41 @@ elif [ "$USB_TRIED" -eq 1 ]; then
   fi
 fi
 
+# Aggiornamento di Argo da GitHub (Impostazioni e avviso nella barra in alto, comando argo-update). L'app controlla ogni sera se c'è
+# una versione nuova e, solo se l'amministratore conferma, lascia $DATA_DIR/update-request con il tag; questa unità (root) lo vede e
+# avvia argo-update --request, che riconvalida il tag, scarica il pacchetto da github.com, fa la copia di sicurezza, applica
+# install.sh --update e, se il servizio non riparte, ripristina la copia. Nessuna protezione di sistema: deve poter riavviare servizi.
+if [ -f "$APP_DIR/deploy/argo-update" ]; then
+  log "Aggiornamento da GitHub dall'app: disponibile"
+  install -m 0755 "$APP_DIR/deploy/argo-update" /usr/local/bin/argo-update
+  mkdir -p /var/lib/argo-update && chmod 755 /var/lib/argo-update
+  grep -q '^UPDATE_HELPER=' "$ENV_FILE" || echo "UPDATE_HELPER=1" >> "$ENV_FILE"
+  cat > /etc/systemd/system/argo-update-request.service <<EOF
+[Unit]
+Description=Aggiornamento di Argo da GitHub richiesto dall'app (convalidato)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=APP_DIR=$APP_DIR
+Environment=DATA_DIR=$DATA_DIR
+ExecStart=/usr/local/bin/argo-update --request
+TimeoutStartSec=3600
+EOF
+  cat > /etc/systemd/system/argo-update.path <<EOF
+[Unit]
+Description=Richiesta di aggiornamento di Argo dall'app
+
+[Path]
+PathExists=$DATA_DIR/update-request
+Unit=argo-update-request.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+fi
+
 PRE_LINES=""
 [ -x /usr/local/bin/cam-app-certs ] && PRE_LINES="ExecStartPre=+/usr/local/bin/cam-app-certs"
 cat > /etc/systemd/system/cam-app.service <<EOF
@@ -558,6 +593,7 @@ systemctl enable --now cam-app-reboot.path >/dev/null 2>&1
 [ ! -f /etc/systemd/system/argo-backup.path ] || systemctl enable --now argo-backup.path >/dev/null 2>&1
 [ "$NETCONFIG_ON" -ne 1 ] || systemctl enable --now argo-netconfig.path argo-netconfig-boot.service argo-netconfig-status.service >/dev/null 2>&1
 [ "$USB_ON" -ne 1 ] || systemctl enable --now argo-usb.path >/dev/null 2>&1
+[ ! -f /etc/systemd/system/argo-update.path ] || systemctl enable --now argo-update.path >/dev/null 2>&1
 
 if [ -f "$APP_DIR/server.js" ]; then
   log "Avvio il servizio"
