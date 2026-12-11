@@ -5,6 +5,10 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ## Unreleased
 
 ### Added
+- Vehicles are now recognised (and their images learned) only when the whole vehicle is in view: a vehicle cut by the image edge, or smaller than 1% of the image, no longer creates or feeds a vehicle subject (the event is still flagged as a vehicle event). Too many small, unusable pieces were being recognised.
+- People → Vehicles → "Check vehicles": a background check of the images already learned; those that, re-detected on the event image, would now be cut off or too small are listed and, after confirmation, removed (named vehicles are never deleted) and the events re-analysed with the new rule. The progress fills the button.
+
+### Added
 - Auto recognition now also for named **pets and vehicles** (People → Pets / Vehicles), same switch as for people: with at least 8 confirmed images, an animal or vehicle that looks like this one slightly below the similarity threshold (up to 0.03 below, no other named one almost as close) is assigned without the "Looks like X. Same one?" question. Such matches link the event to the subject but are not stored as new reference images, so the subject cannot drift.
 
 ### Changed
