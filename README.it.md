@@ -125,7 +125,7 @@ argo-usb --umount sdb1         # smonta, poi scollega
 
 ## Telecamere Eufy
 
-Video e impostazioni si leggono in locale via P2P. Serve un **accesso una tantum al cloud** per leggere l'ID account e le chiavi dei dispositivi:
+Video e impostazioni si leggono in locale via P2P. **Accedi a Eufy con l'account che possiede le telecamere** (l'amministratore): se Argo è collegato con un account a cui la telecamera è solo *condivisa*, la telecamera rifiuta l'avvio del video ("account non valido") e il log lo segnala. Serve un **accesso una tantum al cloud** per leggere l'ID account e le chiavi dei dispositivi:
 
 ```bash
 cd tools/eufy-login && npm install

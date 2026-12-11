@@ -125,7 +125,7 @@ argo-usb --umount sdb1         # unmount, then unplug
 
 ## Eufy cameras
 
-Eufy video and settings are read locally over P2P. A **one-time cloud login** is needed to read your account id and device keys:
+Eufy video and settings are read locally over P2P. **Sign in to Eufy with the account that owns the cameras** (the administrator): if Argo is signed in with an account a camera is only *shared* with, the camera refuses to start the video ("invalid account") and the log says so. A **one-time cloud login** is needed to read your account id and device keys:
 
 ```bash
 cd tools/eufy-login && npm install
