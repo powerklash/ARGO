@@ -1008,7 +1008,36 @@ async function loadPeople(kind = 'people') {
       }
     },
   }, t('people.faceCheck')) : null;
-  box.append(run, ...(audit ? [audit] : []), ...(faceCheck ? [faceCheck] : []), barBox);
+  // Solo nella scheda Veicoli: toglie le immagini di veicoli tagliati dal bordo o troppo piccoli (si riconoscono solo veicoli interi).
+  const vehCheck = kind === 'vehicles' ? el('button', {
+    type: 'button',
+    onclick: async () => {
+      vehCheck.disabled = true;
+      const idle = t('people.vehCheck');
+      const fill = (p, label) => { vehCheck.style.setProperty('--fill', `${Math.round(p * 100)}%`); vehCheck.textContent = label; };
+      try {
+        vehCheck.classList.add('fillbtn');
+        fill(0, t('people.vehCheckRunning', { n: 0, total: '…' }));
+        let s = await api('POST', '/api/persons/vehicles/audit', { apply: false });
+        while (s.running) {
+          fill(s.total ? s.checked / s.total : 0, t('people.vehCheckRunning', { n: s.checked, total: s.total }));
+          await new Promise((r) => setTimeout(r, 2000));
+          s = await api('GET', '/api/persons/vehicles/audit');
+        }
+        if (s.error) throw new Error(s.error);
+        if (!s.flagged) return toast(t('people.vehCheckNone'));
+        if (!confirm(t('people.vehCheckAsk', { flagged: s.flagged, subjects: s.subjects }))) return;
+        const a = await api('POST', '/api/persons/vehicles/audit', { apply: true });
+        toast(t('people.vehCheckDone', a));
+        refreshBadges();
+        loadPeople(kind);
+        if (a.requeued) watch();
+      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally {
+        vehCheck.classList.remove('fillbtn'); vehCheck.style.removeProperty('--fill'); vehCheck.textContent = idle; vehCheck.disabled = false;
+      }
+    },
+  }, t('people.vehCheck')) : null;
+  box.append(run, ...(audit ? [audit] : []), ...(faceCheck ? [faceCheck] : []), ...(vehCheck ? [vehCheck] : []), barBox);
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
