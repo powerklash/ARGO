@@ -346,3 +346,30 @@ describe('file dell\'interfaccia', () => {
     assert.equal(raw.headers['content-encoding'], 'gzip');
   });
 });
+
+describe('embedding Argo in another page', () => {
+  const headers = async () => (await fetch(`${B}/login.html`)).headers;
+  it('is blocked by default', async () => {
+    const h = await headers();
+    assert.equal(h.get('x-frame-options'), 'DENY');
+    assert.match(h.get('content-security-policy'), /frame-ancestors 'none'/);
+  });
+  it('only an administrator can allow it, and bad addresses are refused', async () => {
+    assert.equal((await call('PUT', '/api/settings', 'l2', { embed: { origins: ['http://ha.test:8123'] } })).status, 403);
+    assert.equal((await call('PUT', '/api/settings', 'admin', { embed: { origins: ['http://ha.test; script-src *'] } })).status, 400);
+  });
+  it('allows only the listed addresses, and can be turned off again', async () => {
+    const r = await call('PUT', '/api/settings', 'admin', { embed: { origins: ['http://ha.test:8123/lovelace'] } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.embed.origins, ['http://ha.test:8123']);
+    assert.deepEqual((await call('PUT', '/api/settings', 'admin', { embed: { origins: ['ha.test:8123'] } })).json.embed.origins, ['http://ha.test:8123', 'https://ha.test:8123']);
+    await call('PUT', '/api/settings', 'admin', { embed: { origins: ['http://ha.test:8123'] } });
+    const h = await headers();
+    assert.equal(h.get('x-frame-options'), null);
+    assert.match(h.get('content-security-policy'), /frame-ancestors 'self' http:\/\/ha\.test:8123;/);
+    // saving other settings does not lose the list
+    assert.equal((await call('PUT', '/api/settings', 'admin', { wakeLimit: 30 })).json.embed.origins.length, 1);
+    assert.equal((await call('PUT', '/api/settings', 'admin', { embed: { origins: [] } })).status, 200);
+    assert.equal((await headers()).get('x-frame-options'), 'DENY');
+  });
+});

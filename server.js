@@ -37,6 +37,7 @@ import * as hazardLearn from './lib/hazard-learn.js';
 import * as privacy from './lib/privacy.js';
 import * as auth from './lib/auth.js';
 import { getSettings, updateSettings } from './lib/settings.js';
+import { parseOrigins, frameAncestors } from './lib/embed.js';
 import * as haLib from './lib/homeassistant.js';
 import * as netinfo from './lib/netinfo.js';
 import * as archive from './lib/archive.js';
@@ -386,15 +387,18 @@ function sameOrigin(req) {
   }
 }
 
+const embedOn = () => getSettings().embed.origins.length > 0;
+
 function securityHeaders(res, req) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  const embed = getSettings().embed.origins;
+  if (!embed.length) res.setHeader('X-Frame-Options', 'DENY'); // con siti autorizzati vale solo frame-ancestors (X-Frame-Options non sa elencarli)
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; " +
-      "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+    `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; ` +
+      `connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors ${frameAncestors(embed)}; form-action 'self'`,
   );
 }
 
@@ -486,7 +490,7 @@ api.post('/api/auth/login', 'public', async ({ req, res }) => {
   const body = await readBody(req);
   const device = auth.parseCookies(req.headers.cookie)[auth.DEVICE_COOKIE];
   const { user: u, token, device: nextDevice } = await auth.login(body.username, body.password, { ip: clientIp(req), ua: req.headers['user-agent'], device });
-  return json(res, 200, { user: u }, { 'Set-Cookie': [auth.sessionCookie(token, isSecure(req)), auth.deviceCookie(nextDevice, isSecure(req))] });
+  return json(res, 200, { user: u }, { 'Set-Cookie': [auth.sessionCookie(token, isSecure(req), embedOn()), auth.deviceCookie(nextDevice, isSecure(req), embedOn())] });
 });
 // Recupero password dell'amministratore dalla pagina di accesso (nessuna sessione richiesta).
 api.post('/api/auth/recovery/questions', 'public', async ({ req, res }) => {
@@ -500,7 +504,7 @@ api.post('/api/auth/recovery/reset', 'public', async ({ req, res }) => {
 });
 api.post('/api/auth/logout', 'public', ({ req, res }) => {
   auth.logout(auth.parseCookies(req.headers.cookie)[auth.COOKIE_NAME]);
-  return json(res, 200, { ok: true }, { 'Set-Cookie': auth.clearCookie(isSecure(req)) });
+  return json(res, 200, { ok: true }, { 'Set-Cookie': auth.clearCookie(isSecure(req), embedOn()) });
 });
 api.get('/api/auth/me', 'session', ({ res, user }) => {
   const { sessionHash, ...rest } = user;
@@ -826,7 +830,14 @@ api.get('/api/settings', 'user', ({ res, isAdmin }) => {
   const s = getSettings();
   return json(res, 200, isAdmin ? s : { wakeLimit: s.wakeLimit, flash: s.flash, doorbell: s.doorbell });
 });
-api.put('/api/settings', 'admin', async ({ req, res }) => json(res, 200, updateSettings(await readBody(req))));
+api.put('/api/settings', 'admin', async ({ req, res }) => {
+  const body = await readBody(req);
+  if (body.embed && 'origins' in body.embed) {
+    const { bad } = parseOrigins(body.embed.origins);
+    if (bad.length) throw new HttpError(400, `Indirizzo non valido: ${bad[0]}`);
+  }
+  return json(res, 200, updateSettings(body));
+});
 
 api.get('/api/battery', 'user', ({ res, level }) => { // ultimo livello noto delle telecamere a batteria visibili
   const out = {};
