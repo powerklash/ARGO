@@ -249,8 +249,24 @@ function haSection() {
     onclick: run(async () => { await api('DELETE', '/api/ha/config'); url.value = ''; token.placeholder = t('set.haTokenPh'); say(t('set.haRemoved')); }),
   }, t('set.haRemove'));
   load();
+  // Indirizzi di Home Assistant che possono mostrare Argo in un riquadro (frame-ancestors).
+  const embed = el('textarea', { rows: 2, placeholder: 'http://homeassistant.local:8123', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
+  embed.value = (state.settings?.embed?.origins || []).join('\n');
+  const embedOut = el('p', { class: 'note' });
+  const embedSave = el('button', {
+    type: 'button',
+    onclick: async () => {
+      try {
+        state.settings = await api('PUT', '/api/settings', { embed: { origins: embed.value.split(/[\n,]+/) } });
+        embed.value = state.settings.embed.origins.join('\n');
+        embedOut.textContent = state.settings.embed.origins.length ? t('set.embedSaved') : t('set.embedOff');
+        embedOut.className = 'note ok';
+      } catch (err) { embedOut.textContent = errorText(err); embedOut.className = 'note err'; }
+    },
+  }, t('set.embedSave'));
   return section(t('set.ha'), el('p', { class: 'note' }, t('set.haHint')), row(t('set.haUrl'), url), row(t('set.haToken'), token),
-    el('div', { class: 'srow-inline' }, save, test, remove), out);
+    el('div', { class: 'srow-inline' }, save, test, remove), out,
+    el('h4', {}, t('set.embed')), el('p', { class: 'note' }, t('set.embedHint')), embed, el('div', { class: 'srow-inline' }, embedSave), embedOut);
 }
 
 // ---------- certificato per i telefoni ----------
