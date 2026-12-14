@@ -31,7 +31,7 @@ Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, 
 - Anything destructive (deleting events, images, subjects) needs an explicit user confirmation and is never automatic.
 
 ## Hooks
-`.claude/settings.json` registers three hooks (scripts in `.claude/hooks/`): one blocks edits to installation data, keys and `package-lock.json`; one runs `node --check` on each JS file after an edit; one scans the lines about to be committed (`git commit`) for private IPs, the maintainer's name, tokens and private keys. If a block is wrong for a legitimate change, tell the maintainer instead of working around it.
+`.claude/settings.json` registers four hooks (scripts in `.claude/hooks/`): one blocks edits to installation data, keys and `package-lock.json`; one runs `node --check` on each JS file after an edit; one scans the lines about to be committed (`git commit`) for private IPs, the maintainer's name, tokens and private keys; one (Stop) runs `npm test` when the session changed code and sends failures back to Claude. `permissions` in the same file allow read-only git and the test commands without asking and deny reading installation data and keys, force-pushes, pushes to `main` and `git tag`. If a block is wrong for a legitimate change, tell the maintainer instead of working around it.
 
 ## Skills and subagents (`.claude/`)
 - `/release` and `/deploy-ct` are run by the maintainer only (`disable-model-invocation`): prepare a release PR, and update a host with backup and checks (the in-app update through `argo-update` is the preferred way).
