@@ -1,0 +1,31 @@
+# Argo — notes for Claude
+
+Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, Eufy, ONVIF, RTSP) with events, smart search and on-device recognition. Node >= 22, no framework: `server.js` + `lib/`, vanilla JS frontend in `public/`, SQLite, onnxruntime-web. MIT.
+
+## Working with the maintainer
+- Talk to the maintainer in Italian. Code, comments, commit messages, PRs, CHANGELOG and release notes are in English.
+- Every change goes in a pull request. Never push to `main`; the maintainer decides when to merge.
+- Do not add Claude signatures: no `Co-Authored-By: Claude` in commits and no "Generated with Claude Code" line in PR bodies.
+- Ask before pushing tags, publishing releases, or installing/updating anything on the maintainer's server.
+
+## Never commit
+- Secrets, passwords, tokens, camera credentials, certificates, or anything from `data/`, `cameras.json`, `settings.json`, `eufy-account.json`, `*.db` (see `.gitignore`).
+- Private IP addresses, hostnames, the maintainer's personal name, or details of their home network. Use neutral examples (e.g. `192.0.2.10`, `example.local`, a generic user name).
+
+## Tests and checks
+- `npm test` runs `tools/check-errors.mjs` (error-message translations) and then `node --test test/*.test.js`. CI (`.github/workflows/test.yml`) also runs `npm audit --omit=dev --audit-level=high` for the app and for `tools/eufy-login`.
+- A new user-facing error message needs its Italian and English translation, otherwise `check-errors.mjs` fails.
+- Add or update a test in `test/` for behaviour you change in `lib/` or the API.
+
+## Versioning and releases
+- Calendar versions like Home Assistant: `YYYY.M.N` (no leading zeros; N counts the releases of the month), e.g. `2026.12.3`. Tag `vYYYY.M.N`.
+- A release bumps `package.json`, adds a section to `CHANGELOG.md`, and has release notes in English. The in-app updater (`argo-update`) follows the newest `vYYYY.M.N` tag, so never create such a tag by accident.
+- Cloud sessions cannot create tags or GitHub releases (the proxy refuses); the maintainer or a session on their PC does it.
+
+## Deploy
+- Install and update on a host with `deploy/install.sh` (use `--update` for an existing installation); never hand-copy files over a running install. Back up the database before updating.
+- The in-app update runs through the root service `argo-update` (`deploy/argo-update`); do not change its validation of tags without a test (`test/updates.test.js`).
+
+## Behaviour to keep
+- Retention: auto-delete settings stay in the app even if the maintainer uses archive-only; videos imported from USB are never cleaned up automatically.
+- Anything destructive (deleting events, images, subjects) needs an explicit user confirmation and is never automatic.
