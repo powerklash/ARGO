@@ -3,8 +3,9 @@
 #
 # One-time setup by the maintainer (until the secret exists the review step is skipped and the job stays green):
 #   1. Install the Claude GitHub App on the repository: https://github.com/apps/claude
-#   2. Add the repository secret ANTHROPIC_API_KEY (Settings → Secrets and variables → Actions).
-# Each review costs API usage. To stop it, disable this workflow in the Actions tab or delete the file.
+#   2. Run `claude setup-token` on your PC (Claude subscription) and add the result as the repository secret
+#      CLAUDE_CODE_OAUTH_TOKEN (Settings → Secrets and variables → Actions).
+# Each review counts against the usage limits of that subscription. To stop it, disable this workflow in the Actions tab or delete the file.
 name: security-review
 on:
   pull_request:
@@ -40,11 +41,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+      HAS_KEY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - name: Skip when no API key is configured
         if: env.HAS_KEY != 'true'
-        run: echo "::notice::ANTHROPIC_API_KEY is not set, security review skipped"
+        run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN is not set, security review skipped"
       - uses: actions/checkout@v4
         if: env.HAS_KEY == 'true'
         with:
@@ -52,7 +53,7 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         if: env.HAS_KEY == 'true'
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
