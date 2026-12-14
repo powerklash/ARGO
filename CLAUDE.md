@@ -29,3 +29,6 @@ Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, 
 ## Behaviour to keep
 - Retention: auto-delete settings stay in the app even if the maintainer uses archive-only; videos imported from USB are never cleaned up automatically.
 - Anything destructive (deleting events, images, subjects) needs an explicit user confirmation and is never automatic.
+
+## Hooks
+`.claude/settings.json` registers two hooks (scripts in `.claude/hooks/`): one blocks edits to installation data, keys and `package-lock.json`; the other runs `node --check` on each JS file after an edit. If a block is wrong for a legitimate change, tell the maintainer instead of working around it.
