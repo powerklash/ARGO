@@ -2,10 +2,13 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
-## Unreleased
+## 2026.12.4 — 2026-12-14
 
 ### Added
 - Settings → Home Assistant → "Show Argo inside another page": administrators can list the addresses (e.g. a Home Assistant "Webpage" card) that may embed Argo in a frame; an address without `http://`/`https://` allows both. They go into `frame-ancestors` of the Content-Security-Policy (and `X-Frame-Options` is dropped for them); empty keeps the previous behaviour (no site can frame Argo). Invalid addresses are refused. When embedding is enabled and Argo is served over HTTPS, the session cookies are `SameSite=None; Secure` so the login works inside the frame; over plain HTTP they stay `SameSite=Strict` (works only if Argo and the embedding page share the same host name or address, ports aside).
+
+### Changed
+- Development only: the repository now carries project notes and tooling for Claude Code (`CLAUDE.md`, hooks, release/deploy/diagnosis skills, review subagents, an optional automatic security review of sensitive pull requests). Nothing changes for installations.
 
 ## 2026.12.3 — 2026-12-11
 
