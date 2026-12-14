@@ -35,7 +35,8 @@ Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, 
 
 ## Skills and subagents (`.claude/`)
 - `/release` and `/deploy-ct` are run by the maintainer only (`disable-model-invocation`): prepare a release PR, and update a host with backup and checks (the in-app update through `argo-update` is the preferred way).
-- Subagents: `security-reviewer` (auth, secrets, network, USB, updater, routes, root helpers in `deploy/`) and `i18n-checker` (texts in the five languages, `tools/check-errors.mjs`). Use them after touching those areas. The skill `/nuovo-messaggio` walks through adding an error message or interface text with all translations.
+- Subagents: `security-reviewer` (auth, secrets, network, USB, updater, routes, root helpers in `deploy/`) and `i18n-checker` (texts in the five languages, `tools/check-errors.mjs`). Use them after touching those areas.
+- `/nuovo-messaggio` walks through adding an error message or interface text with all translations; `/diagnosi` guides a read-only diagnosis from a bug report (Settings → Report a problem) and the service log.
 
 ## MCP servers (optional, on the maintainer's PC)
 `.mcp.json` declares `context7` (up-to-date library docs) and `playwright` (drive a browser to try the UI). They start with `npx` on the PC the first time Claude Code asks to approve them; nothing is installed on the server. Cloud sessions may not be able to use them.
