@@ -250,7 +250,7 @@ function haSection() {
   }, t('set.haRemove'));
   load();
   // Indirizzi di Home Assistant che possono mostrare Argo in un riquadro (frame-ancestors).
-  const embed = el('textarea', { rows: 2, placeholder: 'http://homeassistant.local:8123', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
+  const embed = el('textarea', { rows: 2, placeholder: 'homeassistant.local:8123', autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
   embed.value = (state.settings?.embed?.origins || []).join('\n');
   const embedOut = el('p', { class: 'note' });
   const embedSave = el('button', {

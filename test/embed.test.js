@@ -17,6 +17,8 @@ describe('embedding addresses', () => {
   it('parses lists, drops duplicates, reports invalid entries', () => {
     const r = parseOrigins('http://ha.test:8123\nhttp://ha.test:8123/x, https://b.test\n*');
     assert.deepEqual(r.origins, ['http://ha.test:8123', 'https://b.test']);
+    // without a scheme both http and https are allowed
+    assert.deepEqual(parseOrigins('ha.test:8123').origins, ['http://ha.test:8123', 'https://ha.test:8123']);
     assert.deepEqual(r.bad, ['*']);
   });
   it('builds frame-ancestors', () => {

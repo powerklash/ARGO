@@ -362,6 +362,8 @@ describe('embedding Argo in another page', () => {
     const r = await call('PUT', '/api/settings', 'admin', { embed: { origins: ['http://ha.test:8123/lovelace'] } });
     assert.equal(r.status, 200);
     assert.deepEqual(r.json.embed.origins, ['http://ha.test:8123']);
+    assert.deepEqual((await call('PUT', '/api/settings', 'admin', { embed: { origins: ['ha.test:8123'] } })).json.embed.origins, ['http://ha.test:8123', 'https://ha.test:8123']);
+    await call('PUT', '/api/settings', 'admin', { embed: { origins: ['http://ha.test:8123'] } });
     const h = await headers();
     assert.equal(h.get('x-frame-options'), null);
     assert.match(h.get('content-security-policy'), /frame-ancestors 'self' http:\/\/ha\.test:8123;/);

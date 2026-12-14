@@ -5,7 +5,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ## Unreleased
 
 ### Added
-- Settings → Home Assistant → "Show Argo inside another page": administrators can list the addresses (e.g. a Home Assistant "Webpage" card) that may embed Argo in a frame. They go into `frame-ancestors` of the Content-Security-Policy (and `X-Frame-Options` is dropped for them); empty keeps the previous behaviour (no site can frame Argo). Invalid addresses are refused. When embedding is enabled and Argo is served over HTTPS, the session cookies are `SameSite=None; Secure` so the login works inside the frame; over plain HTTP they stay `SameSite=Strict` (works only if Argo and the embedding page share the same host name or address, ports aside).
+- Settings → Home Assistant → "Show Argo inside another page": administrators can list the addresses (e.g. a Home Assistant "Webpage" card) that may embed Argo in a frame; an address without `http://`/`https://` allows both. They go into `frame-ancestors` of the Content-Security-Policy (and `X-Frame-Options` is dropped for them); empty keeps the previous behaviour (no site can frame Argo). Invalid addresses are refused. When embedding is enabled and Argo is served over HTTPS, the session cookies are `SameSite=None; Secure` so the login works inside the frame; over plain HTTP they stay `SameSite=Strict` (works only if Argo and the embedding page share the same host name or address, ports aside).
 
 ## 2026.12.3 — 2026-12-11
 
