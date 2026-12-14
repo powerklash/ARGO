@@ -44,7 +44,7 @@ jobs:
     steps:
       - name: Skip when no API key is configured
         if: env.HAS_KEY != 'true'
-        run: echo "::notice::ANTHROPIC_API_KEY is not set: security review skipped"
+        run: echo "::notice::ANTHROPIC_API_KEY is not set, security review skipped"
       - uses: actions/checkout@v4
         if: env.HAS_KEY == 'true'
         with:
