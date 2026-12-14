@@ -31,4 +31,11 @@ Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, 
 - Anything destructive (deleting events, images, subjects) needs an explicit user confirmation and is never automatic.
 
 ## Hooks
-`.claude/settings.json` registers two hooks (scripts in `.claude/hooks/`): one blocks edits to installation data, keys and `package-lock.json`; the other runs `node --check` on each JS file after an edit. If a block is wrong for a legitimate change, tell the maintainer instead of working around it.
+`.claude/settings.json` registers three hooks (scripts in `.claude/hooks/`): one blocks edits to installation data, keys and `package-lock.json`; one runs `node --check` on each JS file after an edit; one scans the lines about to be committed (`git commit`) for private IPs, the maintainer's name, tokens and private keys. If a block is wrong for a legitimate change, tell the maintainer instead of working around it.
+
+## Skills and subagents (`.claude/`)
+- `/release` and `/deploy-ct` are run by the maintainer only (`disable-model-invocation`): prepare a release PR, and update a host with backup and checks (the in-app update through `argo-update` is the preferred way).
+- Subagents: `security-reviewer` (auth, secrets, network, USB, updater, routes, root helpers in `deploy/`) and `i18n-checker` (Italian/English texts, `tools/check-errors.mjs`). Use them after touching those areas.
+
+## MCP servers (optional, on the maintainer's PC)
+`.mcp.json` declares `context7` (up-to-date library docs) and `playwright` (drive a browser to try the UI). They start with `npx` on the PC the first time Claude Code asks to approve them; nothing is installed on the server. Cloud sessions may not be able to use them.
