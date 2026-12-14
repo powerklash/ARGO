@@ -14,7 +14,7 @@ Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, 
 
 ## Tests and checks
 - `npm test` runs `tools/check-errors.mjs` (error-message translations) and then `node --test test/*.test.js`. CI (`.github/workflows/test.yml`) also runs `npm audit --omit=dev --audit-level=high` for the app and for `tools/eufy-login`.
-- A new user-facing error message needs its Italian and English translation, otherwise `check-errors.mjs` fails.
+- A new user-facing error message needs its translation in all five languages (it, en, fr, de, es) in `lib/errors-i18n.js`, otherwise `check-errors.mjs` fails.
 - Add or update a test in `test/` for behaviour you change in `lib/` or the API.
 
 ## Versioning and releases
@@ -35,7 +35,7 @@ Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, 
 
 ## Skills and subagents (`.claude/`)
 - `/release` and `/deploy-ct` are run by the maintainer only (`disable-model-invocation`): prepare a release PR, and update a host with backup and checks (the in-app update through `argo-update` is the preferred way).
-- Subagents: `security-reviewer` (auth, secrets, network, USB, updater, routes, root helpers in `deploy/`) and `i18n-checker` (Italian/English texts, `tools/check-errors.mjs`). Use them after touching those areas.
+- Subagents: `security-reviewer` (auth, secrets, network, USB, updater, routes, root helpers in `deploy/`) and `i18n-checker` (texts in the five languages, `tools/check-errors.mjs`). Use them after touching those areas. The skill `/nuovo-messaggio` walks through adding an error message or interface text with all translations.
 
 ## MCP servers (optional, on the maintainer's PC)
 `.mcp.json` declares `context7` (up-to-date library docs) and `playwright` (drive a browser to try the UI). They start with `npx` on the PC the first time Claude Code asks to approve them; nothing is installed on the server. Cloud sessions may not be able to use them.
