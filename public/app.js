@@ -1099,6 +1099,7 @@ function openFromLink(search) {
 applyI18n();
 state.me = (await api('GET', '/api/auth/me')).user;
 document.body.dataset.role = state.me.role;
+if (state.me.kiosk) document.body.dataset.kiosk = '1'; // modello "solo telecamere": vedi style.css
 setupUserMenu();
 if (state.me.mustChange) await openPasswordDialog({ forced: true });
 state.settings = await api('GET', '/api/settings');
@@ -1109,7 +1110,7 @@ updateEmptyText();
 await reload();
 initSettings(app);
 initEvents(app);
-initJournal();
+if (!state.me.kiosk) initJournal();
 openFromLink(location.search); // aperto dal tocco su una notifica (Argo era chiuso)
 if (location.search) history.replaceState(null, '', location.pathname);
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open' && typeof e.data.url === 'string') openFromLink(new URL(e.data.url, location.origin).search); }); // Argo era già aperto
@@ -1124,7 +1125,7 @@ navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type =
     box.title = h.addresses.map((a) => `${h.scheme}://${a}:${h.port}`).join('\n');
     box.hidden = false;
   }).catch(() => {});
-  initTimeline();
+  if (!state.me.kiosk) initTimeline();
 
 // ---------- ritorno dall'app messa in secondo piano: i flussi riprendono e l'audio della telecamera scelta torna attivo ----------
 function restoreAudio() {

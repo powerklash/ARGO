@@ -220,6 +220,8 @@ dialog label.check input { width: auto; margin-top: 3px; }
 
 /* ---------- ruoli, menu utente, accesso ---------- */
 body:not([data-role="admin"]) .admin-only { display: none !important; }
+/* Utente dello schermo del server: solo le telecamere, senza eventi, timeline, impostazioni né menu utente. */
+body[data-kiosk] #btn-events, body[data-kiosk] #btn-timeline, body[data-kiosk] #btn-settings, body[data-kiosk] #btn-user, body[data-kiosk] #journal, body[data-kiosk] #donate-spot, body[data-kiosk] #update-spot { display: none !important; }
 .user-wrap { position: relative; }
 #btn-user { display: inline-flex; gap: 6px; align-items: center; }
 #user-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; z-index: 40; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px #000a; }

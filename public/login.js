@@ -15,8 +15,14 @@ langSel.value = getLang();
 langSel.addEventListener('change', () => setLang(langSel.value));
 applyI18n();
 
-// Già collegato: si va direttamente all'app.
-fetch('/api/auth/me').then((r) => { if (r.ok) location.replace(next); }).catch(() => {});
+// Già collegato: si va direttamente all'app. Altrimenti, sullo schermo del server, entra l'utente kiosk (se esiste).
+fetch('/api/auth/me')
+  .then(async (r) => {
+    if (r.ok) return location.replace(next);
+    const k = await fetch('/api/auth/kiosk', { method: 'POST' }).then((x) => x.json()).catch(() => ({}));
+    if (k.user) location.replace(next);
+  })
+  .catch(() => {});
 
 const show = (text) => { errorBox.classList.remove('ok'); errorBox.textContent = text; errorBox.hidden = !text; };
 

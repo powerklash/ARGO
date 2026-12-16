@@ -434,6 +434,7 @@ function cameraFromInput(body, previous) {
 const MEDIA_CAM = /^\d{4}-\d{2}-\d{2}\/(cam_[0-9a-f]{8})_/;
 
 function serveMedia(req, res, rel, user) {
+  if (user?.kiosk) return res.writeHead(403).end(); // immagini e filmati degli eventi: non per l'utente kiosk
   const relPosix = safeRel(rel);
   if (!relPosix) return res.writeHead(403).end();
   const file = path.join(db.EVENTS_DIR, relPosix);
@@ -506,6 +507,30 @@ api.post('/api/auth/logout', 'public', ({ req, res }) => {
   auth.logout(auth.parseCookies(req.headers.cookie)[auth.COOKIE_NAME]);
   return json(res, 200, { ok: true }, { 'Set-Cookie': auth.clearCookie(isSecure(req), embedOn()) });
 });
+// Accesso automatico dello schermo del server (kiosk): solo da localhost e senza proxy; senza utente kiosk non fa nulla.
+// La prova è più stretta del solo indirizzo di chi si collega, perché qui concede un accesso senza password: connessione da
+// loopback, nessun reverse proxy configurato né intestazione di proxy (un proxy sulla stessa macchina che non le aggiunge
+// farebbe sembrare locale chiunque: con un utente kiosk non va usato un proxy), nome del sito localhost/127.0.0.1/[::1]
+// (contro il DNS rebinding) e, se il browser la manda, richiesta dallo stesso sito.
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'via', 'cf-connecting-ip', 'true-client-ip', 'x-forwarded-server'];
+const onHostScreen = (req) => {
+  if (!['127.0.0.1', '::1'].includes(peerIp(req)) || TRUST_PROXY) return false;
+  if (PROXY_HEADERS.some((h) => req.headers[h] !== undefined)) return false;
+  const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return false;
+  const origin = req.headers.origin;
+  if (origin !== undefined && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin)) return false; // anche "null"
+  const site = req.headers['sec-fetch-site'];
+  return site === undefined || site === 'same-origin' || site === 'none';
+};
+// L'utente kiosk vede solo le telecamere: tra le rotte per utenti non amministratori, solo queste (più quelle per singola
+// telecamera, già limitate alla sola visione). Niente eventi, registro, notifiche, cambio password.
+const KIOSK_ROUTES = new Set(['/api/auth/me', '/api/host-info', '/api/settings', '/api/battery', '/api/ha/states', '/api/cameras', '/api/events/stream']);
+api.post('/api/auth/kiosk', 'public', ({ req, res }) => {
+  const k = onHostScreen(req) ? auth.kioskLogin({ ip: clientIp(req), ua: req.headers['user-agent'] }) : null;
+  if (!k) return json(res, 200, { user: null });
+  return json(res, 200, { user: k.user }, { 'Set-Cookie': auth.sessionCookie(k.token, isSecure(req), embedOn()) });
+});
 api.get('/api/auth/me', 'session', ({ res, user }) => {
   const { sessionHash, ...rest } = user;
   return json(res, 200, { user: rest });
@@ -518,8 +543,7 @@ api.post('/api/auth/password', 'session', async ({ req, res, user }) => {
 // Indirizzi per aprire Argo da altri dispositivi: solo a chi la apre dallo schermo del server stesso (localhost), non a
 // chi la apre già dalla rete. Con un reverse proxy (connessione dal proxy, non da localhost) non si mostra nulla.
 api.get('/api/host-info', 'session', ({ req, res }) => {
-  const local = ['127.0.0.1', '::1'].includes(peerIp(req)) && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
-  if (!local) return json(res, 200, { host: false });
+  if (!onHostScreen(req)) return json(res, 200, { host: false });
   const addrs = Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
   return json(res, 200, { host: true, scheme: serverIsTls ? 'https' : 'http', port: PORT, addresses: addrs });
 });
@@ -1087,6 +1111,7 @@ async function handleApi(req, res, url) {
   if (route.perm !== 'public') {
     if (!user) throw new HttpError(401, 'Accesso richiesto', 'UNAUTHENTICATED');
     if (user.mustChange && route.perm !== 'session') throw new HttpError(403, 'Devi cambiare la password prima di continuare', 'MUST_CHANGE_PASSWORD');
+    if (user.kiosk && (route.perm === 'user' || route.perm === 'session') && !KIOSK_ROUTES.has(url.pathname)) throw new HttpError(403, 'Riservato agli amministratori', 'FORBIDDEN');
     if (route.perm === 'admin' || route.perm === 'camAdmin') needAdmin();
     if (CAMERA_PERMS.has(route.perm)) {
       ctx.cam = byId(params.id);
