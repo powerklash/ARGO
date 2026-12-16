@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Changed
+- Donate button: instead of opening external links (which cannot be left again on the server's own screen), it shows the QR codes of the three sponsor pages to scan with a phone. The QR codes are static SVG files in `public/qr/`, so they also work offline.
+
 ## 2026.12.4 — 2026-12-14
 
 ### Added

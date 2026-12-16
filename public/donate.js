@@ -3,7 +3,9 @@
 import { t, applyI18n } from './i18n.js';
 import { state, api, el, $ } from './state.js';
 
-const LINKS = [['GitHub Sponsors', 'https://github.com/sponsors/powerklash'], ['Ko-fi','https://ko-fi.com/powerklash'], ['Buy Me a Coffee', 'https://buymeacoffee.com/powerklash']];
+// Niente collegamenti cliccabili: sullo schermo dell'host (kiosk) non c'è modo di tornare indietro. Si mostrano i QR
+// (SVG statici in public/qr/, funzionano anche offline) da inquadrare con il telefono.
+const LINKS = [['GitHub Sponsors', 'github.com/sponsors/powerklash', 'qr/github.svg'], ['Ko-fi', 'ko-fi.com/powerklash', 'qr/kofi.svg'], ['Buy Me a Coffee', 'buymeacoffee.com/powerklash', 'qr/bmc.svg']];
 
 export function initDonate() {
   const spot = $('#donate-spot');
@@ -19,7 +21,11 @@ export function initDonate() {
     },
   });
   const pop = el('div', { class: 'donate-pop', hidden: true },
-    ...LINKS.map(([name, url]) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, `☕ ${name}`)), done);
+    el('div', { class: 'donate-qrs' },
+      ...LINKS.map(([name, url, img]) => el('figure', { class: 'donate-qr' },
+        el('img', { src: img, alt: `QR ${name}`, width: 148, height: 148 }),
+        el('figcaption', {}, el('b', {}, name), el('span', {}, url))))),
+    done);
   const btn = el('button', { type: 'button', class: 'donate-btn', onclick: (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; } });
   btn.setAttribute('data-i18n', 'donate.button');
   btn.setAttribute('data-i18n-title', 'donate.title');
