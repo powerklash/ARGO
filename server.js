@@ -489,7 +489,7 @@ const api = createRouter();
 api.post('/api/auth/login', 'public', async ({ req, res }) => {
   const body = await readBody(req);
   const device = auth.parseCookies(req.headers.cookie)[auth.DEVICE_COOKIE];
-  const { user: u, token, device: nextDevice } = await auth.login(body.username, body.password, { ip: clientIp(req), ua: req.headers['user-agent'], device });
+  const { user: u, token, device: nextDevice } = await auth.login(body.username, body.password, { ip: clientIp(req), ua: req.headers['user-agent'], device, local: onHostScreen(req) });
   return json(res, 200, { user: u }, { 'Set-Cookie': [auth.sessionCookie(token, isSecure(req), embedOn()), auth.deviceCookie(nextDevice, isSecure(req), embedOn())] });
 });
 // Recupero password dell'amministratore dalla pagina di accesso (nessuna sessione richiesta).
@@ -506,6 +506,13 @@ api.post('/api/auth/logout', 'public', ({ req, res }) => {
   auth.logout(auth.parseCookies(req.headers.cookie)[auth.COOKIE_NAME]);
   return json(res, 200, { ok: true }, { 'Set-Cookie': auth.clearCookie(isSecure(req), embedOn()) });
 });
+// Accesso automatico dello schermo del server (kiosk): solo da localhost e senza proxy; senza utente kiosk non fa nulla.
+const onHostScreen = (req) => ['127.0.0.1', '::1'].includes(peerIp(req)) && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
+api.post('/api/auth/kiosk', 'public', ({ req, res }) => {
+  const k = onHostScreen(req) ? auth.kioskLogin({ ip: clientIp(req), ua: req.headers['user-agent'] }) : null;
+  if (!k) return json(res, 200, { user: null });
+  return json(res, 200, { user: k.user }, { 'Set-Cookie': auth.sessionCookie(k.token, isSecure(req), embedOn()) });
+});
 api.get('/api/auth/me', 'session', ({ res, user }) => {
   const { sessionHash, ...rest } = user;
   return json(res, 200, { user: rest });
@@ -518,8 +525,7 @@ api.post('/api/auth/password', 'session', async ({ req, res, user }) => {
 // Indirizzi per aprire Argo da altri dispositivi: solo a chi la apre dallo schermo del server stesso (localhost), non a
 // chi la apre già dalla rete. Con un reverse proxy (connessione dal proxy, non da localhost) non si mostra nulla.
 api.get('/api/host-info', 'session', ({ req, res }) => {
-  const local = ['127.0.0.1', '::1'].includes(peerIp(req)) && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
-  if (!local) return json(res, 200, { host: false });
+  if (!onHostScreen(req)) return json(res, 200, { host: false });
   const addrs = Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
   return json(res, 200, { host: true, scheme: serverIsTls ? 'https' : 'http', port: PORT, addresses: addrs });
 });

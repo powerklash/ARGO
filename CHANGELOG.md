@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Added
+- Server-screen user ("kiosk"): in Settings → Users an administrator can mark a user (role "user") as "Server-screen user (view only)". When Argo is opened on the server's own screen (localhost, no reverse proxy, no `X-Forwarded-For`), the login page signs that user in by itself, without a password (`POST /api/auth/kiosk`), and renews the session whenever it expires, so the monitor of the host never asks for a login. That user can only sign in from the server itself (a password login from any other address is refused), always has view-only access to its cameras whatever level is assigned, and sees a reduced interface with only the cameras (no events, timeline, settings, journal or user menu). Without such a user nothing changes.
+
 ## 2026.12.4 — 2026-12-14
 
 ### Added

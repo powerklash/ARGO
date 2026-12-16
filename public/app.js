@@ -1099,6 +1099,7 @@ function openFromLink(search) {
 applyI18n();
 state.me = (await api('GET', '/api/auth/me')).user;
 document.body.dataset.role = state.me.role;
+if (state.me.kiosk) document.body.dataset.kiosk = '1'; // modello "solo telecamere": vedi style.css
 setupUserMenu();
 if (state.me.mustChange) await openPasswordDialog({ forced: true });
 state.settings = await api('GET', '/api/settings');

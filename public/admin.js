@@ -52,17 +52,21 @@ function userDialog(user) {
   role.value = user?.role || 'user';
   const pw = passwordField();
   const must = check(t('adm.mustChange'), true);
+  const kiosk = check(t('adm.kiosk'), !!user?.kiosk);
+  const syncKiosk = () => { kiosk.node.hidden = role.value !== 'user'; if (role.value !== 'user') kiosk.input.checked = false; };
+  role.addEventListener('change', syncKiosk);
+  syncKiosk();
   const err = el('p', { class: 'error', hidden: true });
-  const body = el('div', {}, field(t('adm.username'), username), field(t('adm.displayName'), name), field(t('adm.role'), role),
+  const body = el('div', {}, field(t('adm.username'), username), field(t('adm.displayName'), name), field(t('adm.role'), role), kiosk.node, el('p', { class: 'note' }, t('adm.kioskNote')),
     user ? null : field(t('adm.initialPassword'), pw.node), user ? null : must.node, err);
   const save = el('button', {
     type: 'button', class: 'primary',
     onclick: async () => {
       try {
         if (user) {
-          await api('PUT', `/api/admin/users/${user.id}`, { username: username.value, displayName: name.value, role: role.value });
+          await api('PUT', `/api/admin/users/${user.id}`, { username: username.value, displayName: name.value, role: role.value, kiosk: kiosk.input.checked });
         } else {
-          await api('POST', '/api/admin/users', { username: username.value, displayName: name.value, role: role.value, password: pw.input.value, mustChange: must.input.checked });
+          await api('POST', '/api/admin/users', { username: username.value, displayName: name.value, role: role.value, password: pw.input.value, mustChange: must.input.checked, kiosk: kiosk.input.checked });
         }
         dlg.close();
         toast(t(user ? 'adm.saved' : 'adm.created'));
@@ -156,7 +160,7 @@ function render() {
     const camText = u.role === 'admin' ? t('adm.allCameras') : t('adm.camCount', { n: Object.keys(u.cameras).length, m: data.cameras.length });
     return el('tr', { class: u.disabled ? 'off' : '' },
       el('td', { 'data-label': t('adm.username') }, el('b', {}, u.username), mine ? ` ${t('adm.you')}` : '', el('div', { class: 'note' }, u.displayName)),
-      el('td', { 'data-label': t('adm.role') }, el('span', { class: `badge ${u.role === 'admin' ? 'k-person' : ''}` }, t(u.role === 'admin' ? 'user.roleAdmin' : 'user.roleUser'))),
+      el('td', { 'data-label': t('adm.role') }, el('span', { class: `badge ${u.role === 'admin' ? 'k-person' : ''}` }, t(u.role === 'admin' ? 'user.roleAdmin' : 'user.roleUser')), u.kiosk ? el('span', { class: 'badge' }, t('adm.kioskBadge')) : null),
       el('td', { 'data-label': t('adm.status') }, u.disabled ? t('adm.disabled') : t('adm.active')),
       el('td', { 'data-label': t('adm.lastLogin') }, u.lastLogin ? fmtDate(u.lastLogin) : t('adm.never')),
       el('td', { 'data-label': t('adm.sessions') }, String(u.sessions)),
