@@ -518,6 +518,8 @@ const onHostScreen = (req) => {
   if (PROXY_HEADERS.some((h) => req.headers[h] !== undefined)) return false;
   const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
   if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return false;
+  const origin = req.headers.origin;
+  if (origin !== undefined && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin)) return false; // anche "null"
   const site = req.headers['sec-fetch-site'];
   return site === undefined || site === 'same-origin' || site === 'none';
 };
