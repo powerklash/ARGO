@@ -56,8 +56,6 @@ add({
   'tile.pip': ['Finestra fluttuante (resta sopra le altre)', 'Floating window (stays on top)', 'Fenêtre flottante (reste au-dessus)', 'Schwebendes Fenster (bleibt oben)', 'Ventana flotante (queda encima)'],
   'donate.button': ['☕ Dona', '☕ Donate', '☕ Faire un don', '☕ Spenden', '☕ Donar'],
   'donate.title': ['Dona per rimuovere il banner', 'Donate to remove the banner', 'Faites un don pour retirer la bannière', 'Spenden, um das Banner zu entfernen', 'Dona para quitar el banner'],
-  'donate.done': ['Ho donato: nascondi', 'I donated: hide it', 'J’ai donné : masquer', 'Ich habe gespendet: ausblenden', 'He donado: ocultar'],
-  'donate.confirm': ['Grazie! Nascondere il pulsante di donazione?', 'Thank you! Hide the donation button?', 'Merci ! Masquer le bouton de don ?', 'Danke! Den Spendenknopf ausblenden?', '¡Gracias! ¿Ocultar el botón de donación?'],
   'img.full': ['Immagine intera', 'Full picture', 'Image entière', 'Ganzes Bild', 'Imagen completa'],
   'set.hzLearned': ['Zone imparate dai falsi allarmi: {n}', 'Areas learned from false alarms: {n}', 'Zones apprises des fausses alertes : {n}', 'Aus Fehlalarmen gelernte Bereiche: {n}', 'Zonas aprendidas de falsas alarmas: {n}'],
   'set.hzForget': ['Dimentica', 'Forget', 'Oublier', 'Vergessen', 'Olvidar'],
