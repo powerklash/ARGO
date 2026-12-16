@@ -434,6 +434,7 @@ function cameraFromInput(body, previous) {
 const MEDIA_CAM = /^\d{4}-\d{2}-\d{2}\/(cam_[0-9a-f]{8})_/;
 
 function serveMedia(req, res, rel, user) {
+  if (user?.kiosk) return res.writeHead(403).end(); // immagini e filmati degli eventi: non per l'utente kiosk
   const relPosix = safeRel(rel);
   if (!relPosix) return res.writeHead(403).end();
   const file = path.join(db.EVENTS_DIR, relPosix);
@@ -511,7 +512,7 @@ api.post('/api/auth/logout', 'public', ({ req, res }) => {
 // loopback, nessun reverse proxy configurato né intestazione di proxy (un proxy sulla stessa macchina che non le aggiunge
 // farebbe sembrare locale chiunque: con un utente kiosk non va usato un proxy), nome del sito localhost/127.0.0.1/[::1]
 // (contro il DNS rebinding) e, se il browser la manda, richiesta dallo stesso sito.
-const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'via'];
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'via', 'cf-connecting-ip', 'true-client-ip', 'x-forwarded-server'];
 const onHostScreen = (req) => {
   if (!['127.0.0.1', '::1'].includes(peerIp(req)) || TRUST_PROXY) return false;
   if (PROXY_HEADERS.some((h) => req.headers[h] !== undefined)) return false;

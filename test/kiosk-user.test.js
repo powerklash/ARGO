@@ -86,6 +86,8 @@ describe('utente kiosk', () => {
     for (const [m, u] of [['GET', '/api/events'], ['GET', '/api/events/timeline'], ['GET', '/api/journal'], ['GET', '/api/push/config'], ['POST', '/api/auth/password']]) {
       assert.equal((await call(m, u, k.cookie, m === 'POST' ? {} : undefined)).status, 403, `${m} ${u} negato al kiosk`);
     }
+    const media = await fetch(`${B}/media/x/y.jpg`, { headers: { Cookie: k.cookie } });
+    assert.equal(media.status, 403, 'niente immagini degli eventi al kiosk');
     for (const u of ['/api/cameras', '/api/settings', '/api/events/unseen?since=0']) {
       const r = await call('GET', u, k.cookie);
       assert.equal(r.status === 403, u.includes('unseen'), `${u}: ${r.status}`);
