@@ -489,7 +489,7 @@ const api = createRouter();
 api.post('/api/auth/login', 'public', async ({ req, res }) => {
   const body = await readBody(req);
   const device = auth.parseCookies(req.headers.cookie)[auth.DEVICE_COOKIE];
-  const { user: u, token, device: nextDevice } = await auth.login(body.username, body.password, { ip: clientIp(req), ua: req.headers['user-agent'], device, local: onHostScreen(req) });
+  const { user: u, token, device: nextDevice } = await auth.login(body.username, body.password, { ip: clientIp(req), ua: req.headers['user-agent'], device });
   return json(res, 200, { user: u }, { 'Set-Cookie': [auth.sessionCookie(token, isSecure(req), embedOn()), auth.deviceCookie(nextDevice, isSecure(req), embedOn())] });
 });
 // Recupero password dell'amministratore dalla pagina di accesso (nessuna sessione richiesta).
@@ -507,7 +507,22 @@ api.post('/api/auth/logout', 'public', ({ req, res }) => {
   return json(res, 200, { ok: true }, { 'Set-Cookie': auth.clearCookie(isSecure(req), embedOn()) });
 });
 // Accesso automatico dello schermo del server (kiosk): solo da localhost e senza proxy; senza utente kiosk non fa nulla.
-const onHostScreen = (req) => ['127.0.0.1', '::1'].includes(peerIp(req)) && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
+// La prova è più stretta del solo indirizzo di chi si collega, perché qui concede un accesso senza password: connessione da
+// loopback, nessun reverse proxy configurato né intestazione di proxy (un proxy sulla stessa macchina che non le aggiunge
+// farebbe sembrare locale chiunque: con un utente kiosk non va usato un proxy), nome del sito localhost/127.0.0.1/[::1]
+// (contro il DNS rebinding) e, se il browser la manda, richiesta dallo stesso sito.
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', 'x-real-ip', 'via'];
+const onHostScreen = (req) => {
+  if (!['127.0.0.1', '::1'].includes(peerIp(req)) || TRUST_PROXY) return false;
+  if (PROXY_HEADERS.some((h) => req.headers[h] !== undefined)) return false;
+  const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return false;
+  const site = req.headers['sec-fetch-site'];
+  return site === undefined || site === 'same-origin' || site === 'none';
+};
+// L'utente kiosk vede solo le telecamere: tra le rotte per utenti non amministratori, solo queste (più quelle per singola
+// telecamera, già limitate alla sola visione). Niente eventi, registro, notifiche, cambio password.
+const KIOSK_ROUTES = new Set(['/api/auth/me', '/api/host-info', '/api/settings', '/api/battery', '/api/ha/states', '/api/cameras', '/api/events/stream']);
 api.post('/api/auth/kiosk', 'public', ({ req, res }) => {
   const k = onHostScreen(req) ? auth.kioskLogin({ ip: clientIp(req), ua: req.headers['user-agent'] }) : null;
   if (!k) return json(res, 200, { user: null });
@@ -1093,6 +1108,7 @@ async function handleApi(req, res, url) {
   if (route.perm !== 'public') {
     if (!user) throw new HttpError(401, 'Accesso richiesto', 'UNAUTHENTICATED');
     if (user.mustChange && route.perm !== 'session') throw new HttpError(403, 'Devi cambiare la password prima di continuare', 'MUST_CHANGE_PASSWORD');
+    if (user.kiosk && (route.perm === 'user' || route.perm === 'session') && !KIOSK_ROUTES.has(url.pathname)) throw new HttpError(403, 'Riservato agli amministratori', 'FORBIDDEN');
     if (route.perm === 'admin' || route.perm === 'camAdmin') needAdmin();
     if (CAMERA_PERMS.has(route.perm)) {
       ctx.cam = byId(params.id);

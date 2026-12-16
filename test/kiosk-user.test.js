@@ -83,6 +83,13 @@ describe('utente kiosk', () => {
     assert.equal(talk.status, 403, 'il kiosk non comanda le telecamere');
     const admin = await call('GET', '/api/admin/users', k.cookie);
     assert.equal(admin.status, 403);
+    for (const [m, u] of [['GET', '/api/events'], ['GET', '/api/events/timeline'], ['GET', '/api/journal'], ['GET', '/api/push/config'], ['POST', '/api/auth/password']]) {
+      assert.equal((await call(m, u, k.cookie, m === 'POST' ? {} : undefined)).status, 403, `${m} ${u} negato al kiosk`);
+    }
+    for (const u of ['/api/cameras', '/api/settings', '/api/events/unseen?since=0']) {
+      const r = await call('GET', u, k.cookie);
+      assert.equal(r.status === 403, u.includes('unseen'), `${u}: ${r.status}`);
+    }
   });
 
   it('da un altro indirizzo (proxy) non entra, né con l\'accesso automatico né con la password', async () => {
@@ -91,7 +98,18 @@ describe('utente kiosk', () => {
     const l = await call('POST', '/api/auth/login', null, { username: 'monitor', password: 'monitor-pass-98765' }, { 'X-Forwarded-For': '192.0.2.50' });
     assert.equal(l.status, 401);
     const own = await call('POST', '/api/auth/login', null, { username: 'monitor', password: 'monitor-pass-98765' });
-    assert.equal(own.status, 200, 'dal server stesso la password funziona');
+    assert.equal(own.status, 401, 'nemmeno dal server stesso: l\'utente kiosk non entra con la password');
+  });
+
+  it('con un nome di sito diverso da localhost (DNS rebinding) non entra', async () => {
+    const status = await new Promise((resolve, reject) => {
+      const rq = http.request({ host: '127.0.0.1', port: PORT, path: '/api/auth/kiosk', method: 'POST', headers: { Host: 'evil.example', Origin: 'http://evil.example' } }, (res) => {
+        let d = ''; res.on('data', (c) => { d += c; }); res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(d), cookie: res.headers['set-cookie'] }));
+      });
+      rq.on('error', reject); rq.end();
+    });
+    assert.equal(status.body.user, null);
+    assert.equal(status.cookie, undefined);
   });
 
   it('se lo si disabilita, o lo si fa amministratore, l\'accesso automatico finisce', async () => {
