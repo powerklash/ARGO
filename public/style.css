@@ -539,7 +539,8 @@ svg.mdi { display: block; flex: none; }
 .donate-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
 .donate-qr img { background: #fff; border-radius: 6px; }
 .donate-qr figcaption { display: flex; flex-direction: column; align-items: center; }
-.donate-qr span { opacity: .7; }
+.donate-qr span, .donate-qr a { opacity: .8; color: inherit; }
+.donate-qr a:hover { opacity: 1; }
 .samples img, .person .pthumb img { cursor: zoom-in; }
 dialog.lightbox { max-width: 96vw; max-height: 96vh; padding: 10px; background: #12161d; color: inherit; border: 1px solid var(--border); border-radius: 10px; }
 dialog.lightbox::backdrop { background: #000c; }
