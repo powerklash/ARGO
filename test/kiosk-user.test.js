@@ -88,9 +88,8 @@ describe('utente kiosk', () => {
     }
     const media = await fetch(`${B}/media/x/y.jpg`, { headers: { Cookie: k.cookie } });
     assert.equal(media.status, 403, 'niente immagini degli eventi al kiosk');
-    for (const u of ['/api/cameras', '/api/settings', '/api/events/unseen?since=0']) {
-      const r = await call('GET', u, k.cookie);
-      assert.equal(r.status === 403, u.includes('unseen'), `${u}: ${r.status}`);
+    for (const [u, expected] of [['/api/cameras', 200], ['/api/settings', 200], ['/api/events/unseen?since=0', 403]]) {
+      assert.equal((await call('GET', u, k.cookie)).status, expected, u);
     }
   });
 
@@ -119,5 +118,32 @@ describe('utente kiosk', () => {
     assert.equal((await call('POST', '/api/auth/kiosk')).json.user, null);
     const me = (await call('GET', '/api/admin/users', adminCookie)).json.users.find((u) => u.id === uid);
     assert.equal(me.kiosk, false);
+  });
+
+  it('trasformare in kiosk un utente che doveva cambiare la password non blocca lo schermo', async () => {
+    const c = await call('POST', '/api/admin/users', adminCookie, { username: 'vecchio', role: 'user', password: 'vecchio-pass-98765', mustChange: true });
+    assert.equal(c.status, 201, JSON.stringify(c.json));
+    assert.equal(c.json.mustChange, true);
+    const up = await call('PUT', `/api/admin/users/${c.json.id}`, adminCookie, { kiosk: true });
+    assert.equal(up.status, 200, JSON.stringify(up.json));
+    assert.equal(up.json.mustChange, false);
+    await call('PUT', `/api/admin/users/${c.json.id}/cameras`, adminCookie, { levels: { [cam]: 1 } });
+    const k = await call('POST', '/api/auth/kiosk');
+    assert.equal(k.json.user.username, 'vecchio');
+    assert.equal((await call('GET', '/api/cameras', k.cookie)).status, 200);
+    assert.equal((await call('POST', `/api/cameras/${cam}/wake`, k.cookie, {})).status, 403, 'il kiosk non sveglia le telecamere a batteria');
+  });
+
+  it('Origin null o richiesta da un altro sito non danno l\'accesso automatico', async () => {
+    for (const extra of [{ Origin: 'null' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+      const r = await call('POST', '/api/auth/kiosk', null, undefined, extra);
+      assert.ok(!r.json?.user && !r.cookie, JSON.stringify(extra)); // rifiutata o senza utente
+    }
+  });
+
+  it('gli accessi automatici sono limitati (20 al minuto)', async () => {
+    let refused = 0;
+    for (let i = 0; i < 30; i++) if ((await call('POST', '/api/auth/kiosk')).json.user === null) refused++;
+    assert.ok(refused >= 5, `rifiutati ${refused}`);
   });
 });

@@ -525,9 +525,16 @@ const onHostScreen = (req) => {
 };
 // L'utente kiosk vede solo le telecamere: tra le rotte per utenti non amministratori, solo queste (più quelle per singola
 // telecamera, già limitate alla sola visione). Niente eventi, registro, notifiche, cambio password.
-const KIOSK_ROUTES = new Set(['/api/auth/me', '/api/host-info', '/api/settings', '/api/battery', '/api/ha/states', '/api/cameras', '/api/events/stream']);
+const KIOSK_ROUTES = new Set(['/api/auth/me', '/api/host-info', '/api/settings', '/api/battery', '/api/ha/states', '/api/cameras', '/api/events/stream'].map((p) => `GET ${p}`)); // metodo e percorso
+// Al massimo 20 accessi kiosk al minuto: un processo locale non può far scadere di continuo la sessione del vero schermo.
+let kioskWindow = { start: 0, n: 0 };
+const kioskThrottled = () => {
+  const now = Date.now();
+  if (now - kioskWindow.start > 60_000) kioskWindow = { start: now, n: 0 };
+  return ++kioskWindow.n > 20;
+};
 api.post('/api/auth/kiosk', 'public', ({ req, res }) => {
-  const k = onHostScreen(req) ? auth.kioskLogin({ ip: clientIp(req), ua: req.headers['user-agent'] }) : null;
+  const k = onHostScreen(req) && !kioskThrottled() ? auth.kioskLogin({ ip: clientIp(req), ua: req.headers['user-agent'] }) : null;
   if (!k) return json(res, 200, { user: null });
   return json(res, 200, { user: k.user }, { 'Set-Cookie': auth.sessionCookie(k.token, isSecure(req), embedOn()) });
 });
@@ -1015,7 +1022,8 @@ api.put('/api/cameras/:id/lastframe', 'control', async ({ req, res, cam }) => {
   return json(res, 200, { ok: true });
 });
 
-api.post('/api/cameras/:id/wake', 'view', async ({ res, cam }) => {
+api.post('/api/cameras/:id/wake', 'view', async ({ res, cam, user }) => {
+  if (user.kiosk) throw new HttpError(403, 'Riservato agli amministratori', 'FORBIDDEN'); // sveglia la batteria: non è solo visione
   // Eufy: la telecamera va svegliata dal server (può richiedere decine di secondi).
   // Reolink: è l'hub a svegliarla quando si apre il flusso, non serve altro.
   if (cam.brand === 'eufyp2p') await eufy.wake(cam);
@@ -1111,7 +1119,7 @@ async function handleApi(req, res, url) {
   if (route.perm !== 'public') {
     if (!user) throw new HttpError(401, 'Accesso richiesto', 'UNAUTHENTICATED');
     if (user.mustChange && route.perm !== 'session') throw new HttpError(403, 'Devi cambiare la password prima di continuare', 'MUST_CHANGE_PASSWORD');
-    if (user.kiosk && (route.perm === 'user' || route.perm === 'session') && !KIOSK_ROUTES.has(url.pathname)) throw new HttpError(403, 'Riservato agli amministratori', 'FORBIDDEN');
+    if (user.kiosk && (route.perm === 'user' || route.perm === 'session') && !KIOSK_ROUTES.has(`${req.method} ${url.pathname}`)) throw new HttpError(403, 'Riservato agli amministratori', 'FORBIDDEN');
     if (route.perm === 'admin' || route.perm === 'camAdmin') needAdmin();
     if (CAMERA_PERMS.has(route.perm)) {
       ctx.cam = byId(params.id);
