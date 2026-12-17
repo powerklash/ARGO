@@ -131,6 +131,8 @@ describe('utente kiosk', () => {
     const k = await call('POST', '/api/auth/kiosk');
     assert.equal(k.json.user.username, 'vecchio');
     assert.equal((await call('GET', '/api/cameras', k.cookie)).status, 200);
+    const again = await call('PUT', `/api/admin/users/${c.json.id}`, adminCookie, { mustChange: true });
+    assert.equal(again.json.mustChange, false, 'nemmeno chiedendolo a parte');
     assert.equal((await call('POST', `/api/cameras/${cam}/wake`, k.cookie, {})).status, 403, 'il kiosk non sveglia le telecamere a batteria');
   });
 
