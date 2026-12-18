@@ -4,6 +4,9 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Fixed
+- Server-screen user: converting an existing user who still had to change the password no longer leaves the server screen stuck on the password dialog; the kiosk can no longer wake battery cameras (that is not view only); its allowed routes are now matched by method as well as path; automatic kiosk sign-ins are limited to 20 per minute; the note in Settings and the changelog now warn that a tunnel or local port forwarding to Argo (`ssh -L`, IDE forwarding) also looks like the server's own screen. The Donate button tooltip no longer talks about a banner.
+
 ### Changed
 - Donate button: next to each QR code the link is back and clickable (opens in a new tab); on the server's own screen (localhost, where there is no way back) it stays plain text and only the QR codes are meant to be scanned. The "I donated: hide it" button is removed: the Donate button is always shown to administrators.
 
