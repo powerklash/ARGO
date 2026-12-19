@@ -123,6 +123,19 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   const pv2 = (await g('/api/admin/import/preview', { dir: s.disk })).json;
   assert.equal(pv2.already, 2); assert.equal(pv2.toImport, 1);
 
+  // lo stesso file in un'altra cartella o su un altro disco è un doppione: non si importa e finisce nel report
+  fs.mkdirSync(path.join(s.disk, 'copia'));
+  fs.copyFileSync(path.join(s.disk, 'a.mp4'), path.join(s.disk, 'copia', 'a.mp4'));
+  const mt = fs.statSync(path.join(s.disk, 'a.mp4')).mtime;
+  fs.utimesSync(path.join(s.disk, 'copia', 'a.mp4'), mt, mt);
+  const pv3 = (await g('/api/admin/import/preview', { dir: s.disk })).json;
+  assert.equal(pv3.already, 3); assert.equal(pv3.toImport, 1);
+  assert.equal((await g('/api/admin/import/start', { dir: s.disk })).status, 200);
+  for (let i = 0; i < 150; i++) { last = (await s.call('GET', '/api/admin/import/status', s.cookie)).json; if (!last.running) break; await sleep(400); }
+  assert.equal(last.imported, 0); assert.equal(last.failed, 1); assert.equal(last.skipped, 3); assert.equal(last.duplicatesTotal, 3);
+  assert.deepEqual(last.duplicates.map((d) => [d.path, d.reason]).sort(), [['a.mp4', 'imported'], ['copia/a.mp4', 'imported'], ['sub/b.mkv', 'imported']]);
+  fs.rmSync(path.join(s.disk, 'copia'), { recursive: true });
+
   // il Registro e la ricerca per data li trovano
   const j = (await s.call('GET', '/api/journal', s.cookie)).json.items.filter((i) => i.t === 'event');
   assert.equal(j.length, 2);
@@ -142,6 +155,8 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   const u1 = await up('prova.mp4', bytes);
   assert.equal(u1.status, 200); assert.equal((await u1.json()).status, 'imported');
   assert.equal((await (await up('prova.mp4', bytes)).json()).status, 'duplicate');
+  const same = await up('a.mp4', bytes, { 'X-File-Modified': String(Math.round(fs.statSync(path.join(s.disk, 'a.mp4')).mtimeMs)) }); // già importato dal disco
+  assert.equal((await same.json()).status, 'duplicate');
   assert.equal((await up('../x.mp4', bytes)).status, 400);
   assert.equal((await up('note.txt', bytes)).status, 400);
   assert.equal((await up('rotto.mp4', Buffer.from('non è un video'))).status, 400);
