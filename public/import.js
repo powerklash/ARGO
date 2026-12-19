@@ -47,12 +47,13 @@ export function importSection() {
   const prog = el('progress', { max: 1, value: 0, hidden: true });
   const out = el('p', { class: 'note' });
   const errs = el('ul', { class: 'note' });
+  const dups = el('details', { class: 'note', hidden: true }); // report dei duplicati non importati
   const drop = dropZone(() => cam.value || '');
   const box = el('fieldset', { dataset: { import: '1' } }, el('legend', {}, t('imp.title')), el('p', { class: 'note' }, t('imp.hint')), drop,
     el('div', { class: 'srow-inline' }, place, refreshBtn), where, list,
     el('div', { class: 'srow-inline' }, el('label', {}, t('imp.camera'), ' ', cam)),
     el('label', { class: 'check' }, rec, el('span', {}, t('imp.recursive'))),
-    el('div', { class: 'srow-inline' }, checkBtn, startBtn, cancelBtn), summary, prog, out, errs);
+    el('div', { class: 'srow-inline' }, checkBtn, startBtn, cancelBtn), summary, prog, out, errs, dups);
 
   let dir = '';
   let poll = null;
@@ -88,6 +89,20 @@ export function importSection() {
     } catch (err) { say(errorText(err), 'note err'); }
   }
 
+  let dupSig = '';
+  const renderDuplicates = (s) => {
+    const list = s.duplicates || [];
+    dups.hidden = !s.duplicatesTotal;
+    if (!s.duplicatesTotal) { dupSig = ''; return; }
+    const sig = `${s.startedAt}:${s.duplicatesTotal}`;
+    if (sig === dupSig) return; // non si ricostruisce a ogni controllo: l'elenco aperto resta aperto
+    dupSig = sig;
+    const rest = s.duplicatesTotal - list.length;
+    dups.replaceChildren(el('summary', {}, t('imp.dupTitle', { n: s.duplicatesTotal })),
+      el('ul', {}, ...list.map((d) => el('li', {}, `${d.path || d.name} · ${fmtBytes(d.size)} · ${t(d.reason === 'repeated' ? 'imp.dupRepeated' : 'imp.dupImported')}`)),
+        ...(rest > 0 ? [el('li', {}, t('imp.dupMore', { n: rest }))] : [])));
+  };
+
   const render = (s) => {
     const running = s.running;
     prog.hidden = !running && !s.finishedAt;
@@ -97,6 +112,7 @@ export function importSection() {
     checkBtn.disabled = running;
     if (running) startBtn.disabled = true;
     errs.replaceChildren(...s.errors.map((e) => el('li', {}, e)));
+    renderDuplicates(s);
     if (running) say(t('imp.running', { done: s.done, total: s.total, name: s.current }));
     else if (s.finishedAt) {
       const why = s.stopped === 'space' ? ` ${t('imp.stoppedSpace')}` : s.stopped === 'cancelled' ? ` ${t('imp.cancelled')}` : '';
