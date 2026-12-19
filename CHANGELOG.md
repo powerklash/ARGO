@@ -4,8 +4,13 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+## 2026.12.7 — 2026-12-19
+
 ### Added
 - Settings → Extract 24-hour video (administrator, `lib/day-export.js`): pick a day (and optionally one camera) and Argo joins all the videos of that day into a single downloadable MP4, one after the other in time order; videos that overlap in time (for example from different cameras) are still placed one after the other, so the file lasts as long as the videos added together. Clips with different sizes or codecs are brought to 1280×720, 15 fps, H.264, without audio, at low priority in the background (progress and cancel in the page; archived clips are fetched from the archive; unreadable ones are skipped and counted). Only the last extraction is kept, in `data/exports`; the original videos are never touched. API: `POST /api/admin/day-export/start`, `GET .../status`, `POST .../cancel`, `GET .../download`.
+
+### Changed
+- Video import: a video whose name, size and date match one already imported (from another folder, another disk or a browser upload) is no longer imported again; the skipped duplicates are listed in a report under the import status.
 
 ## 2026.12.6 — 2026-12-18
 
