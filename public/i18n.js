@@ -625,6 +625,7 @@ add({
   'imp.noVideos': ['Nessun video riconosciuto fra i file.', 'No videos among the files.', 'Aucune vidéo parmi les fichiers.', 'Keine Videos unter den Dateien.', 'Ningún vídeo entre los archivos.'],
   'imp.notVideos': ['{n} file ignorati (non sono video).', '{n} files ignored (not videos).', '{n} fichiers ignorés (pas des vidéos).', '{n} Dateien ignoriert (keine Videos).', '{n} archivos ignorados (no son vídeos).'],
   'imp.upDone': ['importato', 'imported', 'importé', 'importiert', 'importado'],
+  'imp.videosCount': ['{n} video', '{n} videos', '{n} vidéos', '{n} Videos', '{n} vídeos'],
   'imp.pickFolder': ['Scegli cartella da questo computer…', 'Choose a folder from this computer…', 'Choisir un dossier sur cet ordinateur…', 'Ordner von diesem Computer wählen …', 'Elegir carpeta de este equipo…'],
   'imp.thisComputer': ['Questo computer', 'This computer', 'Cet ordinateur', 'Dieser Computer', 'Este equipo'],
   'imp.dupTitle': ['Duplicati non importati: {n}', 'Duplicates not imported: {n}', 'Doublons non importés : {n}', 'Nicht importierte Duplikate: {n}', 'Duplicados no importados: {n}'],

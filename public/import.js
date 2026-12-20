@@ -91,6 +91,7 @@ export function importSection() {
       const { places } = await api('GET', '/api/admin/import/places');
       place.replaceChildren(...places.map((p) => el('option', { value: p.path }, `${p.label} (${p.path})`)));
       place.hidden = refreshBtn.hidden = !places.length;
+      place.style.display = refreshBtn.style.display = places.length ? '' : 'none'; // senza luoghi (solo l'archivio) il menu vuoto non si mostra
       if (!places.length) { where.textContent = t('imp.noPlaces'); list.replaceChildren(); return; }
       await open(place.value);
     } catch (err) { say(errorText(err), 'note err'); }
@@ -142,7 +143,6 @@ export function importSection() {
     pickInput.value = '';
     const name = (all[0]?.webkitRelativePath || '').split('/')[0] || '';
     picked = { all, files: all, name, fresh: null };
-    list.replaceChildren();
     applyRecursive();
   };
   /** Il selettore del browser dà sempre tutte le sottocartelle: senza la spunta si tengono solo i file direttamente nella cartella. */
@@ -154,7 +154,22 @@ export function importSection() {
     summary.textContent = '';
     dups.hidden = true;
     dupSig = '';
-    where.textContent = `${t('imp.thisComputer')}: ${picked.name || '—'} — ${t('imp.folderInfo', { dirs: 0, files: picked.files.length })}`;
+    showPicked();
+  }
+  /** Elenco della cartella scelta: sottocartelle (con i video che contengono) e video direttamente dentro, come per i dischi del server. */
+  function showPicked() {
+    const sub = new Map();
+    const direct = [];
+    for (const f of picked.all) {
+      const parts = (f.webkitRelativePath || f.name).split('/');
+      if (parts.length <= 2) direct.push(f);
+      else sub.set(parts[1], (sub.get(parts[1]) || 0) + 1);
+    }
+    where.textContent = `${t('imp.thisComputer')}: ${picked.name || '—'} — ${t('imp.folderInfo', { dirs: sub.size, files: picked.files.length })}`;
+    list.replaceChildren(
+      ...[...sub].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 200).map(([n, c]) => el('div', { class: 'note' }, `📁 ${n} · ${t('imp.videosCount', { n: c })}`)),
+      ...direct.slice(0, 50).map((f) => el('div', { class: 'note' }, `🎞 ${f.name} · ${fmtBytes(f.size)}`)),
+      ...(direct.length > 50 ? [el('div', { class: 'note' }, t('imp.more', { n: direct.length - 50 }))] : []));
   }
   rec.onchange = applyRecursive;
   /** Controllo dei video scelti sul computer: si mandano solo nome, dimensione e data; i ripetuti nella scelta si tolgono qui. */
