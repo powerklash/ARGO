@@ -215,4 +215,19 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   assert.equal((await g('/api/admin/import/start', { dir: path.join(arch, 'cam-app', '2024-04-04') })).status, 400);
   assert.ok(!(await g('/api/admin/import/places')).json.places.some((p) => p.path === arch));
   assert.equal((await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app/../x', enabled: false })).status, 400);
+
+  // con l'archivio attivo, un video importato più vecchio di "archivia dopo N giorni" passa subito in archivio, a analisi finita
+  assert.equal((await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app', enabled: true, afterDays: 1 })).status, 200);
+  assert.equal((await s.call('POST', '/api/admin/archive/test', s.cookie)).status, 200); // crea il marcatore della cartella
+  const old2 = await up('archiviami.mp4', bytes, { 'X-File-Modified': '1600000000000' });
+  assert.equal((await old2.json()).status, 'imported');
+  let moved;
+  for (let i = 0; i < 100; i++) {
+    moved = (await s.call('GET', '/api/events?limit=200', s.cookie)).json.events.find((e) => e.meta?.importName === 'archiviami.mp4');
+    if (moved?.archived) break;
+    await sleep(300);
+  }
+  assert.ok(moved?.archived, 'il video importato vecchio non è andato in archivio');
+  assert.ok(fs.existsSync(path.join(arch, 'cam-app', moved.clip)));
+  assert.ok(!fs.existsSync(path.join(s.data, 'events', moved.clip))); // tolto dal CT
 });
