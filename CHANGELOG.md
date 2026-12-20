@@ -2,6 +2,14 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Changed
+- Extract 24-hour video moved from Settings to the Timeline (administrator): it uses the day and camera chosen there. The extracted video is now temporary: it stays downloadable for 24 hours, or until another one is requested (the previous file is deleted at once), then it is removed from `data/exports`.
+
+### Added
+- Timeline: whole-day picker (date field plus previous/next day buttons) that shows a full day from midnight to midnight.
+
 ## 2026.12.7 — 2026-12-19
 
 ### Added

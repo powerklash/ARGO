@@ -2,6 +2,7 @@
 // posizionati nel tempo. Play li riproduce uno dopo l'altro in ordine di orario; il cursore rosso segue la riproduzione.
 import { t, fmtDate } from './i18n.js';
 import { state, $, api, el, toast, errorText, pref } from './state.js';
+import { dayExportBar } from './day-export.js';
 import { layoutTracks, tickStep, ticks, endOf, activeAt, nextStart } from './timeline-layout.js';
 
 const ROW_H = 30;
@@ -24,6 +25,7 @@ let pxPerMs = 0;
 let request = 0;      // l'ultima richiesta vince se se ne lanciano più di una
 
 const pad = (n) => String(n).padStart(2, '0');
+const dayStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const timeLabel = (ms, step) => fmtDate(ms, step >= 86400_000 ? { day: '2-digit', month: '2-digit' }
   : step < 60_000 ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
@@ -47,7 +49,25 @@ function build() {
     if (!(b > a)) { toast(t('tl.badRange'), { kind: 'err' }); return; }
     load(a, b);
   };
-  camSel.onchange = fromIn.onchange = toIn.onchange = apply;
+  fromIn.onchange = toIn.onchange = apply;
+  camSel.onchange = apply;
+  // Un giorno intero: si sceglie la data (o ← →) e si vede dalla mezzanotte alla mezzanotte; per oggi fino a adesso.
+  const dayIn = el('input', { type: 'date', max: dayStr(new Date()), title: t('tl.day') });
+  const loadDay = (str) => {
+    const [y, m, d] = str.split('-').map(Number);
+    if (!y) return;
+    if (new Date(y, m - 1, d).getTime() > Date.now()) { str = dayStr(new Date()); return loadDay(str); } // a typed future day
+    dayIn.value = str;
+    load(new Date(y, m - 1, d).getTime(), Math.min(new Date(y, m - 1, d + 1).getTime(), Date.now()), true);
+  };
+  const step = (n) => {
+    const [y, m, d] = (dayIn.value || dayStr(new Date())).split('-').map(Number);
+    const next = new Date(y, m - 1, d + n);
+    if (next > new Date()) return;
+    loadDay(dayStr(next));
+  };
+  dayIn.onchange = () => { loadDay(dayIn.value); exporter?.refresh(); };
+  const dayBar = [el('button', { type: 'button', title: t('tl.dayPrev'), onclick: () => step(-1) }, '◀'), dayIn, el('button', { type: 'button', title: t('tl.dayNext'), onclick: () => step(1) }, '▶')];
   const presets = RANGES.map(([label, ms]) => el('button', { type: 'button', onclick: () => load(Date.now() - ms, Date.now()) }, t(`tl.r${label}`)));
   presets.push(el('button', { type: 'button', onclick: () => { const d = new Date(); d.setHours(0, 0, 0, 0); load(d.getTime(), Date.now()); } }, t('tl.today')));
 
@@ -59,6 +79,7 @@ function build() {
   const scroll = el('div', { class: 'tl-scroll' }, canvas);
   const head = el('div', { class: 'tl-playhead', hidden: true });
 
+  const exporter = state.me?.role === 'admin' ? dayExportBar({ getDay: () => dayIn.value || dayStr(new Date()), getCam: () => camSel.value }) : null;
   const dlg = el('dialog', { class: 'timeline' },
     el('div', { class: 'dlg-head' }, el('h2', {}, t('tl.title')), el('div', { class: 'spacer' }), el('button', { type: 'button', onclick: () => dlg.close() }, '✕')),
     el('div', { class: 'tl-player' }, left, main, right),
@@ -67,9 +88,10 @@ function build() {
       playBtn,
       el('button', { type: 'button', title: t('tl.next'), onclick: () => select(Math.min(clips.length - 1, current + 1)) }, '⏭'),
       speed, sound, info),
-    el('div', { class: 'tl-bar' }, el('label', {}, t('tl.from'), fromIn), el('label', {}, t('tl.to'), toIn), ...presets, camSel, el('label', { class: 'tl-zoom' }, t('tl.zoom'), zoom)),
+    el('div', { class: 'tl-bar' }, el('label', {}, t('tl.from'), fromIn), el('label', {}, t('tl.to'), toIn), ...dayBar, ...presets, camSel, el('label', { class: 'tl-zoom' }, t('tl.zoom'), zoom)),
+    ...(exporter ? [exporter] : []),
     el('div', { class: 'tl-tracks' }, labels, scroll));
-  dlg.addEventListener('close', () => { playing = false; dropTiles(); dlg.remove(); ui = null; clips = []; current = -1; });
+  dlg.addEventListener('close', () => { exporter?.stop(); playing = false; dropTiles(); dlg.remove(); ui = null; clips = []; current = -1; });
   // Rotella sulle tracce: zoom attorno al punto sotto il mouse; con Maiusc scorre in orizzontale.
   scroll.addEventListener('wheel', (e) => {
     if (e.shiftKey || !clips.length) return;
@@ -93,11 +115,13 @@ function build() {
   for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { if (scrubbing) { scrubbing = false; sync(); } });
   dlg.addEventListener('keydown', (e) => { if (e.code === 'Space' && !['INPUT', 'SELECT', 'BUTTON', 'VIDEO'].includes(e.target.tagName)) { e.preventDefault(); toggle(); } });
   document.body.append(dlg);
-  return { dlg, main, left, right, info, playBtn, speed, fromIn, toIn, camSel, zoom, labels, scroll, canvas, head };
+  return { exporter, dayIn, dlg, main, left, right, info, playBtn, speed, fromIn, toIn, camSel, zoom, labels, scroll, canvas, head };
 }
 
-async function load(a, b) {
+async function load(a, b, isDay = false) {
   from = a; to = b;
+  if (!isDay) ui.dayIn.value = dayStr(new Date(b - 1)); // the day the range ends on
+  ui.exporter?.refresh();
   ui.fromIn.value = toInput(a);
   ui.toIn.value = toInput(b);
   const mine = ++request;

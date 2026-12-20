@@ -6,7 +6,7 @@ import { state, $, api, el, toast, pref, errorText, isAdmin } from './state.js';
 import { networkSection, networkPending } from './network.js';
 import { usbSection } from './usb.js';
 import { updateSection } from './update.js';
-import { importSection, dayExportSection } from './import.js';
+import { importSection } from './import.js';
 import { pushSection } from './push.js';
 
 const FLASH_KINDS = ['person', 'vehicle', 'pet', 'face', 'package', 'motion'];
@@ -736,7 +736,6 @@ async function build() {
 
   // Importa video da un disco esterno (diventano eventi, con analisi e ricerca)
   body.append(importSection());
-  body.append(dayExportSection());
 
   // Archivio di rete degli eventi
   body.append(archiveSection());
