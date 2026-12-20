@@ -5,6 +5,8 @@ import { t, getLang } from './i18n.js';
 import { api, el, state, errorText } from './state.js';
 import { enqueueUploads } from './uploads.js';
 
+const VIDEO_RE = /\.(mp4|m4v|mov|mkv|avi|webm|ts|mts|m2ts|mpg|mpeg|3gp|wmv|dav)$/i;
+
 const fmtBytes = (b) => (b >= 1e12 ? `${(b / 1e12).toFixed(2)} TB` : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(0, Math.round(b / 1e6))} MB`);
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone; // i nomi dei file sono in ora locale: si legge nel fuso di chi importa
@@ -35,6 +37,8 @@ function dropZone(getCam) {
 
 export function importSection() {
   const place = el('select', {});
+  const pickInput = el('input', { type: 'file', webkitdirectory: true, multiple: true, hidden: true });
+  const pickBtn = el('button', { type: 'button' }, t('imp.pickFolder'));
   const refreshBtn = el('button', { type: 'button' }, t('imp.refresh'));
   const where = el('p', { class: 'note' });
   const list = el('div', { class: 'imp-list' });
@@ -50,13 +54,15 @@ export function importSection() {
   const dups = el('details', { class: 'note', hidden: true }); // report dei duplicati non importati
   const drop = dropZone(() => cam.value || '');
   const box = el('fieldset', { dataset: { import: '1' } }, el('legend', {}, t('imp.title')), el('p', { class: 'note' }, t('imp.hint')), drop,
-    el('div', { class: 'srow-inline' }, place, refreshBtn), where, list,
+    el('div', { class: 'srow-inline' }, place, refreshBtn, pickBtn, pickInput), where, list,
     el('div', { class: 'srow-inline' }, el('label', {}, t('imp.camera'), ' ', cam)),
     el('label', { class: 'check' }, rec, el('span', {}, t('imp.recursive'))),
     el('div', { class: 'srow-inline' }, checkBtn, startBtn, cancelBtn), summary, prog, out, errs, dups);
 
   let dir = '';
   let poll = null;
+  let picked = null; // { files: File[], name, fresh: File[] | null }: cartella scelta su questo computer (al posto di un disco del server)
+  const msgQueued = (n) => say(t('imp.queued', { n }), 'note ok');
   const say = (msg, cls = 'note') => { out.className = cls; out.textContent = msg; };
 
   const camList = () => {
@@ -64,6 +70,7 @@ export function importSection() {
   };
 
   async function open(p) {
+    picked = null;
     dir = p;
     startBtn.disabled = true;
     summary.textContent = '';
@@ -129,9 +136,56 @@ export function importSection() {
 
   place.onchange = () => open(place.value);
   refreshBtn.onclick = loadPlaces;
+  pickBtn.onclick = () => pickInput.click();
+  pickInput.onchange = () => {
+    const files = [...pickInput.files].filter((f) => VIDEO_RE.test(f.name));
+    pickInput.value = '';
+    const name = (files[0]?.webkitRelativePath || '').split('/')[0] || '';
+    picked = { files, name, fresh: null };
+    startBtn.disabled = true;
+    summary.textContent = '';
+    dups.hidden = true;
+    dupSig = '';
+    list.replaceChildren();
+    where.textContent = `${t('imp.thisComputer')}: ${name || '—'} — ${t('imp.folderInfo', { dirs: 0, files: files.length })}`;
+  };
+  /** Controllo dei video scelti sul computer: si mandano solo nome, dimensione e data; i ripetuti nella scelta si tolgono qui. */
+  async function checkPicked() {
+    const seen = new Set();
+    const repeated = [];
+    const unique = [];
+    for (const f of picked.files) {
+      const id = `${f.name}|${f.size}|${f.lastModified}`;
+      if (seen.has(id)) repeated.push({ name: f.name, path: f.webkitRelativePath || f.name, size: f.size, reason: 'repeated' });
+      else { seen.add(id); unique.push(f); }
+    }
+    const fresh = [];
+    const dupList = [];
+    let dupTotal = 0;
+    let truncated = false;
+    for (let i = 0; i < unique.length; i += 100) { // 100 voci stanno sempre sotto il limite di 100 KB del corpo
+      const part = unique.slice(i, i + 100);
+      const r = await api('POST', '/api/admin/import/check-files', { files: part.map((f) => ({ name: f.name, size: f.size, modified: f.lastModified, path: f.webkitRelativePath || f.name })) });
+      for (const k of r.fresh) fresh.push(part[k]);
+      dupTotal += r.duplicatesTotal;
+      dupList.push(...r.duplicates);
+      truncated ||= r.truncated;
+    }
+    dupTotal += repeated.length;
+    dupList.push(...repeated);
+    picked.fresh = fresh;
+    renderDuplicates({ startedAt: Date.now(), duplicatesTotal: dupTotal, duplicates: dupList.slice(0, 500) });
+    const bytes = fresh.reduce((n, f) => n + f.size, 0);
+    summary.textContent = t('imp.summary', { found: picked.files.length, already: dupTotal, n: fresh.length, size: fmtBytes(bytes) });
+    startBtn.disabled = fresh.length < 1;
+  }
   checkBtn.onclick = async () => {
     startBtn.disabled = true;
     summary.textContent = '';
+    if (picked) {
+      try { await checkPicked(); } catch (err) { say(errorText(err), 'note err'); }
+      return;
+    }
     try {
       const r = await api('POST', '/api/admin/import/preview', { dir, recursive: rec.checked });
       summary.textContent = t('imp.summary', { found: r.found, already: r.already, n: r.toImport, size: fmtBytes(r.bytes) }) + (r.truncated ? ` ${t('imp.truncated', { max: r.max })}` : '');
@@ -140,6 +194,12 @@ export function importSection() {
   };
   startBtn.onclick = async () => {
     startBtn.disabled = true;
+    if (picked) { // cartella del computer: i video controllati passano alla coda di caricamento (pastiglia in basso a destra)
+      const r = enqueueUploads(picked.fresh || [], cam.value || '');
+      picked.fresh = null;
+      msgQueued(r.added);
+      return;
+    }
     try { render(await api('POST', '/api/admin/import/start', { dir, recursive: rec.checked, camId: cam.value || undefined, tz: browserZone() })); watch(); } catch (err) { say(errorText(err), 'note err'); }
   };
   cancelBtn.onclick = async () => { try { render(await api('POST', '/api/admin/import/cancel')); } catch (err) { say(errorText(err), 'note err'); } };

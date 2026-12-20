@@ -190,4 +190,26 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   const e2 = (await s.call('GET', `/api/events/${e1.id}`, s.cookie)).json;
   assert.equal(e2.ts, Date.UTC(2024, 2, 2, 7, 18, 5));
   assert.ok(e2.meta.hubEnd > e2.ts);
+
+  // controllo dei video scelti sul computer: solo nome, dimensione e data; i già importati si riconoscono, i nuovi no
+  const ck = (await g('/api/admin/import/check-files', { files: [
+    { name: 'a.mp4', size: fs.statSync(path.join(s.disk, 'a.mp4')).size, modified: Math.round(fs.statSync(path.join(s.disk, 'a.mp4')).mtimeMs), path: 'cartella/a.mp4' },
+    { name: 'nuovo.mp4', size: 123, modified: 1700000000000, path: 'cartella/nuovo.mp4' },
+    { name: 'nuovo.mp4', size: 123, modified: 1700000000000, path: 'altra/nuovo.mp4' },
+    { name: 'note.txt', size: 1, modified: 1 },
+  ] })).json;
+  assert.equal(ck.found, 3); assert.deepEqual(ck.fresh, [1]); assert.equal(ck.duplicatesTotal, 2);
+  assert.deepEqual(ck.duplicates.map((d) => [d.path, d.reason]), [['cartella/a.mp4', 'imported'], ['altra/nuovo.mp4', 'repeated']]);
+
+  // l'archivio di Argo (cartella locale) non si può importare: i suoi video sono già in Argo
+  const arch = path.join(path.dirname(s.disk), 'arch');
+  fs.mkdirSync(path.join(arch, 'cam-app', '2024-04-04'), { recursive: true });
+  makeVideo(path.join(arch, 'cam-app', '2024-04-04', 'cam_0000c0de_125529_motion.mp4'));
+  makeVideo(path.join(arch, 'altro.mp4'));
+  const put = await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app', enabled: false });
+  assert.equal(put.status, 200, JSON.stringify(put.json));
+  assert.equal((await g(`/api/admin/import/browse?path=${encodeURIComponent(path.join(arch, 'cam-app'))}`)).status, 400);
+  assert.equal((await g('/api/admin/import/preview', { dir: path.join(arch, 'cam-app', '2024-04-04') })).status, 400);
+  assert.deepEqual((await g(`/api/admin/import/browse?path=${encodeURIComponent(arch)}`)).json.dirs, []); // la cartella dell'archivio non si vede
+  assert.equal((await g('/api/admin/import/preview', { dir: arch })).json.found, 1); // il resto della cartella sì: solo altro.mp4
 });
