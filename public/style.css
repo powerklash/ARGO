@@ -733,3 +733,9 @@ button.fillbtn { background: linear-gradient(to right, rgba(80, 160, 255, .55) v
 .tl-export progress { width: 160px; }
 .tl-day { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .tl-day input { width: 9.5em; flex: 0 0 auto; }
+.tl-labels .tl-track { padding: 0; }
+.tl-lrow { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; font-size: 12px; overflow: hidden; white-space: nowrap; }
+.tl-lrow span { overflow: hidden; text-overflow: ellipsis; }
+.tl-eye { flex: 0 0 auto; padding: 0 4px; line-height: 20px; background: none; border: 0; cursor: pointer; font-size: 14px; }
+.tl-eye.off { opacity: .3; filter: grayscale(1); }
+.tl-clip.off { opacity: .25; cursor: default; }

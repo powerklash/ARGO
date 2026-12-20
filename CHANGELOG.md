@@ -8,6 +8,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - Extract 24-hour video moved from Settings to the Timeline (administrator): it uses the day and camera chosen there. The extracted video is now temporary: it stays downloadable for 24 hours, or until another one is requested (the previous file is deleted at once), then it is removed from `data/exports`.
 
 ### Added
+- Timeline: videos that overlap in time are now all shown together (one tile each, also from the same camera); an eye icon on every row of the track list hides or shows that row's videos; a "Hide vehicles" option hides every video with a vehicle.
 - Timeline: whole-day picker (date field plus previous/next day buttons) that shows a full day from midnight to midnight.
 
 ## 2026.12.7 — 2026-12-19
