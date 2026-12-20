@@ -254,6 +254,9 @@ add({
 // ---------- impostazioni ----------
 add({
   'set.title': ['Impostazioni', 'Settings', 'Réglages', 'Einstellungen', 'Ajustes'],
+  'set.search': ['Cerca nelle impostazioni', 'Search settings', 'Rechercher dans les réglages', 'Einstellungen durchsuchen', 'Buscar en los ajustes'],
+  'set.searchPlaceholder': ['🔍 Cerca nelle impostazioni…', '🔍 Search settings…', '🔍 Rechercher dans les réglages…', '🔍 Einstellungen durchsuchen …', '🔍 Buscar en los ajustes…'],
+  'set.searchNone': ['Nessuna impostazione trovata.', 'No settings found.', 'Aucun réglage trouvé.', 'Keine Einstellung gefunden.', 'No se encontró ningún ajuste.'],
   'set.general': ['Generale', 'General', 'Général', 'Allgemein', 'General'],
   'set.language': ['Lingua', 'Language', 'Langue', 'Sprache', 'Idioma'],
   'set.wakeLimit': ['Tempo massimo di sveglia (secondi, 0 = nessun limite)', 'Maximum wake time (seconds, 0 = no limit)', 'Durée maximale d’éveil (secondes, 0 = illimité)', 'Maximale Wachzeit (Sekunden, 0 = unbegrenzt)', 'Tiempo máximo despierta (segundos, 0 = sin límite)'],
