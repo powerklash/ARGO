@@ -138,17 +138,25 @@ export function importSection() {
   refreshBtn.onclick = loadPlaces;
   pickBtn.onclick = () => pickInput.click();
   pickInput.onchange = () => {
-    const files = [...pickInput.files].filter((f) => VIDEO_RE.test(f.name));
+    const all = [...pickInput.files].filter((f) => VIDEO_RE.test(f.name));
     pickInput.value = '';
-    const name = (files[0]?.webkitRelativePath || '').split('/')[0] || '';
-    picked = { files, name, fresh: null };
+    const name = (all[0]?.webkitRelativePath || '').split('/')[0] || '';
+    picked = { all, files: all, name, fresh: null };
+    list.replaceChildren();
+    applyRecursive();
+  };
+  /** Il selettore del browser dà sempre tutte le sottocartelle: senza la spunta si tengono solo i file direttamente nella cartella. */
+  function applyRecursive() {
+    if (!picked) return;
+    picked.files = rec.checked ? picked.all : picked.all.filter((f) => (f.webkitRelativePath || '').split('/').length <= 2);
+    picked.fresh = null;
     startBtn.disabled = true;
     summary.textContent = '';
     dups.hidden = true;
     dupSig = '';
-    list.replaceChildren();
-    where.textContent = `${t('imp.thisComputer')}: ${name || '—'} — ${t('imp.folderInfo', { dirs: 0, files: files.length })}`;
-  };
+    where.textContent = `${t('imp.thisComputer')}: ${picked.name || '—'} — ${t('imp.folderInfo', { dirs: 0, files: picked.files.length })}`;
+  }
+  rec.onchange = applyRecursive;
   /** Controllo dei video scelti sul computer: si mandano solo nome, dimensione e data; i ripetuti nella scelta si tolgono qui. */
   async function checkPicked() {
     const seen = new Set();
