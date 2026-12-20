@@ -733,6 +733,7 @@ function buildEventsTab() {
 
 // ---------- persone ----------
 async function loadPeople(kind = 'people') {
+  if (groupState && groupState.kind !== kind) groupState = null; // i gruppi proposti valgono solo per la scheda in cui sono stati calcolati
   const box = $('#ev-people');
   box.replaceChildren();
   let people = [];
@@ -933,8 +934,68 @@ async function loadPeople(kind = 'people') {
   const tools = el('div', { class: 'people-tools' },
     isPhone() ? null : el('button', { type: 'button', class: 'mini', onclick: () => { pref.set('peopleSplit', split ? '0' : '1'); loadPeople(kind); } }, t(split ? 'people.stack' : 'people.split')),
     named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint'), ' ', t('people.focusHint')) : null);
+  // «Raggruppa simili»: propone gruppi di soggetti da identificare che sembrano lo stesso (le risposte insegnano al raggruppamento).
+  const groupPanel = el('div', { class: 'group-panel', hidden: true });
+  const paintGroups = () => {
+    const st = groupState?.kind === kind ? groupState : null;
+    groupPanel.hidden = !st;
+    if (!st) return;
+    const unkIds = new Set(unknown.map((p) => p.id));
+    const alive = st.data.groups.map((g) => ({ ...g, members: g.members.filter((m) => unkIds.has(m.id)) })).filter((g) => g.members.length >= 2);
+    const after = async (msg) => { if (msg) toast(msg); refreshBadges(); loadPeople(kind); };
+    const gcard = (g) => {
+      const ids = g.members.map((m) => m.id);
+      const nm = el('input', { type: 'text', maxLength: 60, placeholder: t('people.groupNamePh') });
+      const act = async (fn) => { if (gcardEl.classList.contains('busy')) return; gcardEl.classList.add('busy'); try { await fn(); } catch (err) { toast(errorText(err), { kind: 'err' }); gcardEl.classList.remove('busy'); } };
+      const drop = () => { st.data.groups = st.data.groups.filter((x) => x !== g.src); };
+      const gcardEl = el('div', { class: 'gcard' },
+        el('div', { class: 'gthumbs' }, ...g.members.map((m) => el('div', { class: 'gm' },
+          m.crop ? el('img', { src: `/media/${m.crop}`, alt: '', onclick: () => showImage(m.crop) }) : el('div', { class: 'noimg' }, '·'),
+          el('button', { type: 'button', class: 'mini danger', title: t('people.groupNotOne'), onclick: () => act(async () => {
+            await api('POST', '/api/persons/groups/reject', { kind, ids, id: m.id });
+            g.src.members = g.src.members.filter((x) => x.id !== m.id);
+            if (g.src.members.length < 2) drop();
+            after(t('people.groupNoted'));
+          }) }, '✕')))),
+        el('div', { class: 'grow' },
+          g.into && el('button', { type: 'button', class: 'primary', onclick: () => act(async () => {
+            const r = await api('POST', '/api/persons/groups/accept', { kind, ids, into: g.into.id });
+            drop(); after(t('people.groupDone', { n: r.merged }));
+          }) }, t('people.groupInto', { name: g.into.name, n: Math.min(99, Math.round((g.into.sim / (g.thr || 1)) * 100)) })),
+          nm,
+          el('button', { type: 'button', class: g.into ? '' : 'primary', onclick: () => act(async () => {
+            const r = await api('POST', '/api/persons/groups/accept', { kind, ids, name: nm.value });
+            drop(); after(t('people.groupDone', { n: r.merged + 1 }));
+          }) }, t('people.groupJoin', { n: ids.length })),
+          el('button', { type: 'button', onclick: () => act(async () => {
+            await api('POST', '/api/persons/groups/reject', { kind, ids, all: true });
+            drop(); after(t('people.groupNoted'));
+          }) }, t('people.groupNotAll'))));
+      return gcardEl;
+    };
+    const cards = alive.map((g) => gcard({ ...g, src: st.data.groups.find((x) => x.members.some((m) => m.id === g.members[0].id)), thr: st.data.base }));
+    groupPanel.replaceChildren(
+      el('div', { class: 'ghead' },
+        el('b', {}, cards.length ? t('people.groupTitle', { n: cards.length }) : t('people.groupNone')),
+        el('span', { class: 'note' }, t('people.groupLearned', { ...st.data.learned, thr: Math.round(st.data.threshold * 100) })),
+        st.data.truncated ? el('span', { class: 'note' }, t('people.groupTruncated')) : null,
+        el('button', { type: 'button', class: 'mini', onclick: () => { groupState = null; loadPeople(kind); } }, t('people.groupClose'))),
+      ...cards);
+  };
+  const groupBtn = unknown.length > 1 ? el('button', {
+    type: 'button', class: 'mini',
+    onclick: async () => {
+      groupBtn.disabled = true;
+      const idle = groupBtn.textContent;
+      groupBtn.textContent = t('people.groupRunning');
+      try { groupState = { kind, data: await api('GET', `/api/persons/groups?kind=${kind}`) }; paintGroups(); } catch (err) { toast(errorText(err), { kind: 'err' }); } finally { groupBtn.textContent = idle; groupBtn.disabled = false; }
+    },
+  }, t('people.group')) : null;
+  if (groupBtn) tools.append(groupBtn);
+  paintGroups();
   box.append(
     tools,
+    groupPanel,
     pickBar,
     el('div', { class: 'people-cols' },
       el('div', { class: 'people-sec sec-named' }, head('people.secNamed', named.length),
@@ -1074,6 +1135,7 @@ async function loadPeople(kind = 'people') {
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
+let groupState = null; // gruppi proposti da «Raggruppa simili»: { kind, data }
 let reprocessTimer = null;
 let focusId = null; // registrato scelto: in cima ai "da identificare" i più somiglianti
 let focusSim = new Map(); // id da identificare -> somiglianza (0-1) rispetto al registrato scelto
