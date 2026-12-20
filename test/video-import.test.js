@@ -208,8 +208,11 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   makeVideo(path.join(arch, 'altro.mp4'));
   const put = await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app', enabled: false });
   assert.equal(put.status, 200, JSON.stringify(put.json));
+  // tutto il percorso scelto per l'archivio è escluso: non si sfoglia, non si controlla, non è tra i luoghi
+  assert.equal((await g(`/api/admin/import/browse?path=${encodeURIComponent(arch)}`)).status, 400);
   assert.equal((await g(`/api/admin/import/browse?path=${encodeURIComponent(path.join(arch, 'cam-app'))}`)).status, 400);
-  assert.equal((await g('/api/admin/import/preview', { dir: path.join(arch, 'cam-app', '2024-04-04') })).status, 400);
-  assert.deepEqual((await g(`/api/admin/import/browse?path=${encodeURIComponent(arch)}`)).json.dirs, []); // la cartella dell'archivio non si vede
-  assert.equal((await g('/api/admin/import/preview', { dir: arch })).json.found, 1); // il resto della cartella sì: solo altro.mp4
+  assert.equal((await g('/api/admin/import/preview', { dir: arch })).status, 400);
+  assert.equal((await g('/api/admin/import/start', { dir: path.join(arch, 'cam-app', '2024-04-04') })).status, 400);
+  assert.ok(!(await g('/api/admin/import/places')).json.places.some((p) => p.path === arch));
+  assert.equal((await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app/../x', enabled: false })).status, 400);
 });
