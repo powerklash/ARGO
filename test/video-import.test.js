@@ -134,6 +134,9 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   for (let i = 0; i < 150; i++) { last = (await s.call('GET', '/api/admin/import/status', s.cookie)).json; if (!last.running) break; await sleep(400); }
   assert.equal(last.imported, 0); assert.equal(last.failed, 1); assert.equal(last.skipped, 3); assert.equal(last.duplicatesTotal, 3);
   assert.deepEqual(last.duplicates.map((d) => [d.path, d.reason]).sort(), [['a.mp4', 'imported'], ['copia/a.mp4', 'imported'], ['sub/b.mkv', 'imported']]);
+  const dupA = last.duplicates.find((d) => d.path === 'a.mp4');
+  assert.equal(dupA.eventTs, Date.UTC(2024, 4, 6, 10, 11, 12)); // il report dice con che data sta il video già importato
+  assert.ok(dupA.eventId);
   fs.rmSync(path.join(s.disk, 'copia'), { recursive: true });
 
   // il Registro e la ricerca per data li trovano

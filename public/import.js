@@ -1,7 +1,7 @@
 // Impostazioni → Importa video da un disco esterno (solo amministratore).
 // Si sceglie un disco montato (vedi "Dischi USB") e una cartella; ogni video diventa un evento come quelli registrati da Argo:
 // ha immagine, anteprima, analisi (persone, volti, veicoli) e compare nella ricerca e nel Registro. I file originali non si toccano.
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { api, el, state, errorText } from './state.js';
 import { enqueueUploads } from './uploads.js';
 
@@ -99,7 +99,7 @@ export function importSection() {
     dupSig = sig;
     const rest = s.duplicatesTotal - list.length;
     dups.replaceChildren(el('summary', {}, t('imp.dupTitle', { n: s.duplicatesTotal })),
-      el('ul', {}, ...list.map((d) => el('li', {}, `${d.path || d.name} · ${fmtBytes(d.size)} · ${t(d.reason === 'repeated' ? 'imp.dupRepeated' : 'imp.dupImported')}`)),
+      el('ul', {}, ...list.map((d) => el('li', {}, `${d.path || d.name} · ${fmtBytes(d.size)} · ${t(d.reason === 'repeated' ? 'imp.dupRepeated' : 'imp.dupImported')}${d.eventTs ? ` (${new Date(d.eventTs).toLocaleString(getLang())})` : ''}`)),
         ...(rest > 0 ? [el('li', {}, t('imp.dupMore', { n: rest }))] : [])));
   };
 
