@@ -67,7 +67,7 @@ function build() {
     loadDay(dayStr(next));
   };
   dayIn.onchange = () => { loadDay(dayIn.value); exporter?.refresh(); };
-  const dayBar = [el('button', { type: 'button', title: t('tl.dayPrev'), onclick: () => step(-1) }, '◀'), dayIn, el('button', { type: 'button', title: t('tl.dayNext'), onclick: () => step(1) }, '▶')];
+  const dayBar = [el('span', { class: 'tl-day' }, el('button', { type: 'button', title: t('tl.dayPrev'), onclick: () => step(-1) }, '◀'), dayIn, el('button', { type: 'button', title: t('tl.dayNext'), onclick: () => step(1) }, '▶'))];
   const presets = RANGES.map(([label, ms]) => el('button', { type: 'button', onclick: () => load(Date.now() - ms, Date.now()) }, t(`tl.r${label}`)));
   presets.push(el('button', { type: 'button', onclick: () => { const d = new Date(); d.setHours(0, 0, 0, 0); load(d.getTime(), Date.now()); } }, t('tl.today')));
 
