@@ -90,3 +90,13 @@ test('groupSimilar: propone i gruppi, indica il soggetto con nome, e dopo «non 
   recognition.confirmGroup('people', [b1, b2]);
   assert.equal(db.groupFeedback('people').filter((f) => f.same).length, 2); // una arriva dal test precedente
 });
+
+test('clusterSubjectsAsync: stesso risultato della versione sincrona, con avanzamento', async () => {
+  const { clusterSubjectsAsync } = await import('../lib/face-match.js');
+  const v = Array.from({ length: 30 }, (_, i) => unit(1, (i % 3) * 5, 0.01 * i));
+  const sc = (i, j) => dot(v[i], v[j]);
+  const steps = [];
+  const a = await clusterSubjectsAsync(30, sc, 0.99, () => false, (st) => steps.push(st.left));
+  assert.deepEqual(a, clusterSubjects(30, sc, 0.99));
+  assert.ok(steps.length > 0 && steps.every((x, i) => i === 0 || x < steps[i - 1]));
+});

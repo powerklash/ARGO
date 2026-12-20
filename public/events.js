@@ -934,65 +934,80 @@ async function loadPeople(kind = 'people') {
   const tools = el('div', { class: 'people-tools' },
     isPhone() ? null : el('button', { type: 'button', class: 'mini', onclick: () => { pref.set('peopleSplit', split ? '0' : '1'); loadPeople(kind); } }, t(split ? 'people.stack' : 'people.split')),
     named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint'), ' ', t('people.focusHint')) : null);
-  // «Raggruppa simili»: propone gruppi di soggetti da identificare che sembrano lo stesso (le risposte insegnano al raggruppamento).
+  // «Raggruppa simili»: il server calcola in background e mostra l'avanzamento; i gruppi compaiono a lavoro finito. Le risposte
+  // aggiornano solo questo pannello (senza ricaricare la pagina); l'elenco sotto si rinfresca quando si chiude il pannello.
   const groupPanel = el('div', { class: 'group-panel', hidden: true });
   const paintGroups = () => {
     const st = groupState?.kind === kind ? groupState : null;
     groupPanel.hidden = !st;
     if (!st) return;
-    const unkIds = new Set(unknown.map((p) => p.id));
-    const alive = st.data.groups.map((g) => ({ ...g, members: g.members.filter((m) => unkIds.has(m.id)) })).filter((g) => g.members.length >= 2);
-    const after = async (msg) => { if (msg) toast(msg); refreshBadges(); loadPeople(kind); };
+    st.repaint = paintGroups;
+    const close = el('button', { type: 'button', class: 'mini', onclick: () => { const stale = st.stale; groupState = null; if (stale) loadPeople(kind); else paintGroups(); } }, t('people.groupClose'));
+    if (st.running) {
+      groupPanel.replaceChildren(el('div', { class: 'ghead' },
+        el('b', {}, st.phase === 'cluster' ? t('people.groupCluster') : t('people.groupCompare', { n: st.done || 0, total: st.total || '…' })),
+        el('progress', { max: st.total || 1, value: st.done || 0 }), close));
+      return;
+    }
+    if (st.error) { groupPanel.replaceChildren(el('div', { class: 'ghead' }, el('b', { class: 'err' }, st.error), close)); return; }
+    const data = st.data || { groups: [], learned: { same: 0, apart: 0 }, threshold: 0, base: 1 };
+    const gone = st.gone;
+    const alive = data.groups.map((g) => ({ ...g, members: g.members.filter((m) => !gone.has(m.id)) })).filter((g) => g.members.length >= 2);
+    const answered = (msg, ids) => { for (const id of ids) gone.add(id); st.stale = true; refreshBadges(); if (msg) toast(msg); paintGroups(); };
     const gcard = (g) => {
       const ids = g.members.map((m) => m.id);
       const nm = el('input', { type: 'text', maxLength: 60, placeholder: t('people.groupNamePh') });
-      const act = async (fn) => { if (gcardEl.classList.contains('busy')) return; gcardEl.classList.add('busy'); try { await fn(); } catch (err) { toast(errorText(err), { kind: 'err' }); gcardEl.classList.remove('busy'); } };
-      const drop = () => { st.data.groups = st.data.groups.filter((x) => x !== g.src); };
-      const gcardEl = el('div', { class: 'gcard' },
+      const card = el('div', { class: 'gcard' });
+      const act = async (fn) => { // un clic alla volta per gruppo
+        if (card.classList.contains('busy')) return;
+        card.classList.add('busy');
+        try { await fn(); } catch (err) { toast(errorText(err), { kind: 'err' }); card.classList.remove('busy'); }
+      };
+      card.append(
         el('div', { class: 'gthumbs' }, ...g.members.map((m) => el('div', { class: 'gm' },
           m.crop ? el('img', { src: `/media/${m.crop}`, alt: '', onclick: () => showImage(m.crop) }) : el('div', { class: 'noimg' }, '·'),
           el('button', { type: 'button', class: 'mini danger', title: t('people.groupNotOne'), onclick: () => act(async () => {
             await api('POST', '/api/persons/groups/reject', { kind, ids, id: m.id });
-            g.src.members = g.src.members.filter((x) => x.id !== m.id);
-            if (g.src.members.length < 2) drop();
-            after(t('people.groupNoted'));
+            answered(t('people.groupNoted'), [m.id]);
           }) }, '✕')))),
         el('div', { class: 'grow' },
           g.into && el('button', { type: 'button', class: 'primary', onclick: () => act(async () => {
             const r = await api('POST', '/api/persons/groups/accept', { kind, ids, into: g.into.id });
-            drop(); after(t('people.groupDone', { n: r.merged }));
-          }) }, t('people.groupInto', { name: g.into.name, n: Math.min(99, Math.round((g.into.sim / (g.thr || 1)) * 100)) })),
+            answered(t('people.groupDone', { n: r.merged }), ids);
+          }) }, t('people.groupInto', { name: g.into.name, n: Math.min(99, Math.round((g.into.sim / (data.base || 1)) * 100)) })),
           nm,
           el('button', { type: 'button', class: g.into ? '' : 'primary', onclick: () => act(async () => {
             const r = await api('POST', '/api/persons/groups/accept', { kind, ids, name: nm.value });
-            drop(); after(t('people.groupDone', { n: r.merged + 1 }));
+            answered(t('people.groupDone', { n: r.merged + 1 }), ids);
           }) }, t('people.groupJoin', { n: ids.length })),
           el('button', { type: 'button', onclick: () => act(async () => {
             await api('POST', '/api/persons/groups/reject', { kind, ids, all: true });
-            drop(); after(t('people.groupNoted'));
+            answered(t('people.groupNoted'), ids);
           }) }, t('people.groupNotAll'))));
-      return gcardEl;
+      return card;
     };
-    const cards = alive.map((g) => gcard({ ...g, src: st.data.groups.find((x) => x.members.some((m) => m.id === g.members[0].id)), thr: st.data.base }));
     groupPanel.replaceChildren(
       el('div', { class: 'ghead' },
-        el('b', {}, cards.length ? t('people.groupTitle', { n: cards.length }) : t('people.groupNone')),
-        el('span', { class: 'note' }, t('people.groupLearned', { ...st.data.learned, thr: Math.round(st.data.threshold * 100) })),
-        st.data.truncated ? el('span', { class: 'note' }, t('people.groupTruncated')) : null,
-        el('button', { type: 'button', class: 'mini', onclick: () => { groupState = null; loadPeople(kind); } }, t('people.groupClose'))),
-      ...cards);
+        el('b', {}, alive.length ? t('people.groupTitle', { n: alive.length }) : t('people.groupNone')),
+        el('span', { class: 'note' }, t('people.groupLearned', { ...data.learned, thr: Math.round((data.threshold || 0) * 100) })),
+        data.truncated ? el('span', { class: 'note' }, t('people.groupTruncated')) : null, close),
+      ...alive.map(gcard));
   };
   const groupBtn = unknown.length > 1 ? el('button', {
     type: 'button', class: 'mini',
     onclick: async () => {
       groupBtn.disabled = true;
-      const idle = groupBtn.textContent;
-      groupBtn.textContent = t('people.groupRunning');
-      try { groupState = { kind, data: await api('GET', `/api/persons/groups?kind=${kind}`) }; paintGroups(); } catch (err) { toast(errorText(err), { kind: 'err' }); } finally { groupBtn.textContent = idle; groupBtn.disabled = false; }
+      try {
+        await api('POST', '/api/persons/groups/start', { kind });
+        groupState = { kind, running: true, phase: 'compare', done: 0, total: 0, gone: new Set(), repaint: paintGroups };
+        paintGroups();
+        pollGroups(groupState);
+      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally { groupBtn.disabled = false; }
     },
   }, t('people.group')) : null;
   if (groupBtn) tools.append(groupBtn);
   paintGroups();
+  if (groupState?.kind === kind && groupState.running) pollGroups(groupState); // tornati alla scheda mentre il calcolo prosegue
   box.append(
     tools,
     groupPanel,
@@ -1135,7 +1150,22 @@ async function loadPeople(kind = 'people') {
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
-let groupState = null; // gruppi proposti da «Raggruppa simili»: { kind, data }
+let groupState = null; // «Raggruppa simili»: { kind, running, phase, done, total, data, gone (soggetti già trattati), stale, repaint }
+/** Chiede ogni secondo l'avanzamento del calcolo dei gruppi e ridisegna il pannello. */
+async function pollGroups(st) {
+  if (st.polling) return;
+  st.polling = true;
+  try {
+    for (;;) {
+      const s = await api('GET', `/api/persons/groups?kind=${st.kind}`);
+      Object.assign(st, { running: s.running, phase: s.phase, done: s.done, total: s.total, error: s.error ? errorText(new Error(s.error)) : null, data: s.result });
+      st.repaint?.();
+      if (!s.running) break;
+      await new Promise((r) => setTimeout(r, 1000));
+      if (groupState !== st) break;
+    }
+  } catch (err) { st.running = false; st.error = errorText(err); st.repaint?.(); } finally { st.polling = false; }
+}
 let reprocessTimer = null;
 let focusId = null; // registrato scelto: in cima ai "da identificare" i più somiglianti
 let focusSim = new Map(); // id da identificare -> somiglianza (0-1) rispetto al registrato scelto

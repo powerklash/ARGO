@@ -56,15 +56,29 @@ before(async () => {
 });
 after(() => { srv?.kill(); fake?.close(); });
 
+/** Avvia il calcolo in background e aspetta il risultato (come fa la pagina con la barra di avanzamento). */
+const groups = async (kind = 'people') => {
+  const st = await call('POST', '/api/persons/groups/start', { kind });
+  assert.equal(st.status, 200);
+  for (let i = 0; i < 100; i++) {
+    const r = await call('GET', `/api/persons/groups?kind=${kind}`);
+    assert.equal(r.status, 200);
+    if (!r.json.running) return r.json.result;
+    await sleep(100);
+  }
+  assert.fail('il calcolo dei gruppi non finisce');
+};
+
 describe('Raggruppa simili', () => {
   it('serve l\'amministratore e una scheda valida', async () => {
     assert.equal((await call('GET', '/api/persons/groups?kind=people', undefined, null)).status, 401);
     assert.equal((await call('GET', '/api/persons/groups?kind=nonsense')).status, 400);
+    assert.equal((await call('POST', '/api/persons/groups/start', { kind: 'nonsense' })).status, 400);
+    assert.equal((await call('POST', '/api/persons/groups/start', null)).status, 400);
   });
 
   it('propone i due gruppi', async () => {
-    const r = await call('GET', '/api/persons/groups?kind=people');
-    assert.equal(r.status, 200);
+    const r = { json: await groups() };
     const sets = r.json.groups.map((g) => g.members.map((m) => m.id).sort((x, y) => x - y)).sort((x, y) => x[0] - y[0]);
     assert.deepEqual(sets, [[ids.a1, ids.a2, ids.a3], [ids.b1, ids.b2]]);
   });
@@ -84,7 +98,7 @@ describe('Raggruppa simili', () => {
 
   it('«non è lo stesso» toglie un soggetto dal gruppo e lo ricorda', async () => {
     assert.equal((await call('POST', '/api/persons/groups/reject', { kind: 'people', ids: [ids.a1, ids.a2, ids.a3], id: ids.a3 })).status, 200);
-    const r = await call('GET', '/api/persons/groups?kind=people');
+    const r = { json: await groups() };
     const a = r.json.groups.find((g) => g.members.some((m) => m.id === ids.a1));
     assert.ok(a && !a.members.some((m) => m.id === ids.a3));
     assert.equal(r.json.learned.apart, 1); // una risposta = una somiglianza ricordata, anche se le coppie vietate sono due

@@ -740,3 +740,5 @@ button.fillbtn { background: linear-gradient(to right, rgba(80, 160, 255, .55) v
 .group-panel .gm img, .group-panel .gm .noimg { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
 .group-panel .gm button { position: absolute; top: 2px; right: 2px; padding: 0 5px; }
 .group-panel .grow { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; }
+.group-panel progress { flex: 1 1 160px; min-width: 120px; }
+.group-panel .gcard.busy { opacity: .5; pointer-events: none; }
