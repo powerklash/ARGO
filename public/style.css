@@ -865,3 +865,18 @@ fieldset { border-radius: 14px; background: #121720; border-color: var(--border)
 header .host-url { font-size: 12px; color: var(--muted); }
 /* l'attributo hidden vince sulle regole delle finestre (prima la casella «video importati» restava visibile) */
 dialog [hidden] { display: none !important; }
+
+/* barre di comandi nelle finestre (timeline, eventi, importazione): tutto sulla stessa riga base, stessa altezza */
+:root { --ctl: 36px; }
+button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: var(--ctl); }
+@media (pointer: coarse) { :root { --ctl: 44px; } }
+.tl-bar, .ev-bulk, .srow-inline, .bell-controls, .row { align-items: center; }
+dialog .tl-bar label, dialog .srow-inline label, dialog .bell-controls label, dialog .ev-bulk label { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+dialog .tl-bar input:not([type="checkbox"]):not([type="range"]), dialog .tl-bar select, dialog .srow-inline input, dialog .srow-inline select { margin: 0; width: auto; }
+dialog input[type="checkbox"], dialog input[type="radio"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--cyan); }
+dialog label.check { align-items: center; gap: 8px; }
+dialog label.check input { margin-top: 0; }
+dialog .tl-bar input[type="range"] { width: 140px; min-height: 0; padding: 0; margin: 0; background: none; border: 0; accent-color: var(--cyan); }
+.tl-bar > .tl-info { flex: 1 1 200px; }
+.tl-eye, .tl-lrow button { min-height: 0; }
+#ev-chips:empty, #ev-bulk:empty, .chips:empty { display: none; min-height: 0; margin: 0; }

@@ -96,10 +96,11 @@ function renderStatus() {
   bar.setAttribute('aria-label', t('status.label'));
   const nodes = [];
   if (total) {
-    const off = tiles.filter((x) => x.dataset.state === 'offline').length;
+    // "In diretta" = il flusso sta davvero arrivando adesso (riquadro in diretta o in allarme); tutto il resto non conta.
+    const live = tiles.filter((x) => x.dataset.state === 'live' || x.dataset.state === 'alert').length;
     nodes.push(chip({
-      kind: 'cameras', ic: off ? 'offline' : 'camera', label: t('status.cameras'), level: off ? 'warn' : '',
-      value: t('status.online', { n: total - off, m: total }),
+      kind: 'cameras', ic: live < total ? 'offline' : 'camera', label: t('status.cameras'), level: live < total ? 'warn' : '',
+      value: t('status.online', { n: live, m: total }),
     }));
   }
   if (disks?.host?.total) {

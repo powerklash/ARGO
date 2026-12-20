@@ -111,7 +111,7 @@ add({
   'state.connecting': ['Connessione…', 'Connecting…', 'Connexion…', 'Verbindung…', 'Conectando…'],
   'status.label': ['Stato del sistema', 'System status', 'État du système', 'Systemstatus', 'Estado del sistema'],
   'status.cameras': ['Telecamere', 'Cameras', 'Caméras', 'Kameras', 'Cámaras'],
-  'status.online': ['{n} di {m} online', '{n} of {m} online', '{n} sur {m} en ligne', '{n} von {m} online', '{n} de {m} en línea'],
+  'status.online': ['{n} di {m} in diretta', '{n} of {m} live', '{n} sur {m} en direct', '{n} von {m} live', '{n} de {m} en vivo'],
   'status.mainDisk': ['Disco principale', 'Main disk', 'Disque principal', 'Hauptspeicher', 'Disco principal'],
   'status.nas': ['ArgoNAS', 'ArgoNAS', 'ArgoNAS', 'ArgoNAS', 'ArgoNAS'],
   'status.nasDown': ['Non collegato', 'Not connected', 'Non connecté', 'Nicht verbunden', 'No conectado'],
