@@ -6,6 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -14,6 +15,7 @@ const B = `http://127.0.0.1:${PORT}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const unit = (...v) => { const n = Math.hypot(...v); return Float32Array.from(v.map((x) => x / n)); };
 let srv, fake, cookie, db;
+const ADMIN_PW = `T-${randomBytes(9).toString('hex')}`; // password di prova, diversa a ogni esecuzione
 const ids = {};
 
 const call = async (method, url, body, ck = cookie) => {
@@ -42,14 +44,14 @@ before(async () => {
   subject('n', [[0, 0, 1]], 'Nome');
   srv = spawn(process.execPath, ['server.js'], {
     cwd: ROOT, stdio: 'ignore',
-    env: { ...process.env, DATA_DIR: data, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'Admin-pass-1234', GO2RTC_API_PORT: String(fake.address().port), GO2RTC_BIN: path.join(data, 'nessun-go2rtc') },
+    env: { ...process.env, DATA_DIR: data, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: ADMIN_PW, GO2RTC_API_PORT: String(fake.address().port), GO2RTC_BIN: path.join(data, 'nessun-go2rtc') },
   });
   for (let i = 0; ; i++) {
     try { if ((await fetch(`${B}/healthz`)).ok) break; } catch { /* non ancora in ascolto */ }
     assert.ok(i < 150, 'il server non è partito');
     await sleep(200);
   }
-  cookie = (await call('POST', '/api/auth/login', { username: 'admin', password: 'Admin-pass-1234' }, null)).cookie;
+  cookie = (await call('POST', '/api/auth/login', { username: 'admin', password: ADMIN_PW }, null)).cookie;
   assert.ok(cookie);
 });
 after(() => { srv?.kill(); fake?.close(); });
