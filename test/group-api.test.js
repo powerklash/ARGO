@@ -74,6 +74,12 @@ describe('Raggruppa simili', () => {
     assert.equal((await call('POST', '/api/persons/groups/accept', { kind: 'people', ids: [ids.a1] })).status, 400); // un solo soggetto senza destinazione
   });
 
+  it('non unisce in un soggetto con nome di un\'altra specie', async () => {
+    const dog = db.createPerson('Rex', 'dog'), cat = db.createPerson(null, 'cat'), cat2 = db.createPerson(null, 'cat');
+    for (const id of [dog, cat, cat2]) db.insertFace({ personId: id, embedding: unit(1, 0, 0), ts: Date.now() });
+    assert.equal((await call('POST', '/api/persons/groups/accept', { kind: 'pets', ids: [cat, cat2], into: dog })).status, 400);
+  });
+
   it('«non è lo stesso» toglie un soggetto dal gruppo e lo ricorda', async () => {
     assert.equal((await call('POST', '/api/persons/groups/reject', { kind: 'people', ids: [ids.a1, ids.a2, ids.a3], id: ids.a3 })).status, 200);
     const r = await call('GET', '/api/persons/groups?kind=people');
