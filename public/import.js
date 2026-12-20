@@ -71,6 +71,7 @@ export function importSection() {
 
   async function open(p) {
     picked = null;
+    for (const o of [...place.options]) if (o.value === '\0pc') o.remove(); // si torna a un disco del server
     dir = p;
     startBtn.disabled = true;
     summary.textContent = '';
@@ -86,11 +87,15 @@ export function importSection() {
     } catch (err) { where.textContent = ''; list.replaceChildren(); say(errorText(err), 'note err'); }
   }
 
+  const PC = '\0pc'; // voce del menu per la cartella scelta su questo computer
+  const pcOption = () => el('option', { value: PC }, `${t('imp.thisComputer')}: ${picked.name || '—'}`);
   async function loadPlaces() {
     try {
       const { places } = await api('GET', '/api/admin/import/places');
       place.replaceChildren(...places.map((p) => el('option', { value: p.path }, `${p.label} (${p.path})`)));
-      place.hidden = refreshBtn.hidden = !places.length;
+      refreshBtn.hidden = !places.length;
+      if (picked) { place.append(pcOption()); place.value = PC; place.hidden = false; return; } // la cartella del computer resta selezionata
+      place.hidden = !places.length;
       if (!places.length) { where.textContent = t('imp.noPlaces'); list.replaceChildren(); return; }
       await open(place.value);
     } catch (err) { say(errorText(err), 'note err'); }
@@ -134,7 +139,7 @@ export function importSection() {
     }, 2000);
   };
 
-  place.onchange = () => open(place.value);
+  place.onchange = () => { if (place.value !== PC) open(place.value); };
   refreshBtn.onclick = loadPlaces;
   pickBtn.onclick = () => pickInput.click();
   pickInput.onchange = () => {
@@ -143,6 +148,10 @@ export function importSection() {
     const name = (all[0]?.webkitRelativePath || '').split('/')[0] || '';
     picked = { all, files: all, name, fresh: null };
     list.replaceChildren();
+    for (const o of [...place.options]) if (o.value === PC) o.remove();
+    place.append(pcOption()); // il menu mostra la cartella scelta
+    place.value = PC;
+    place.hidden = false;
     applyRecursive();
   };
   /** Il selettore del browser dà sempre tutte le sottocartelle: senza la spunta si tengono solo i file direttamente nella cartella. */
@@ -154,7 +163,7 @@ export function importSection() {
     summary.textContent = '';
     dups.hidden = true;
     dupSig = '';
-    where.textContent = `${t('imp.thisComputer')}: ${picked.name || '—'} — ${t('imp.folderInfo', { dirs: 0, files: picked.files.length })}`;
+    where.textContent = `${t('imp.thisComputer')}: ${picked.name || '—'} — ${t('imp.folderInfo', { dirs: new Set(picked.files.map((f) => (f.webkitRelativePath || '').split('/').slice(1, -1).join('/')).filter(Boolean)).size, files: picked.files.length })}`;
   }
   rec.onchange = applyRecursive;
   /** Controllo dei video scelti sul computer: si mandano solo nome, dimensione e data; i ripetuti nella scelta si tolgono qui. */
