@@ -16,7 +16,13 @@ function connect() {
   es.addEventListener('status', (e) => document.dispatchEvent(new CustomEvent('camstatus', { detail: JSON.parse(e.data) })));
   es.addEventListener('privacy', (e) => document.dispatchEvent(new CustomEvent('campriv', { detail: JSON.parse(e.data) })));
   es.addEventListener('event', (e) => { const ev = JSON.parse(e.data); onStored(ev); popupEvent(ev); refreshBadges(); nudgeJournal(); });
-  es.addEventListener('event-update', () => { onStored(null); refreshBadges(); nudgeJournal(); });
+  es.addEventListener('event-update', (m) => {
+    try { // la trascrizione arriva a lavoro finito: si aggiorna il riquadro aperto
+      const d = JSON.parse(m.data);
+      if (d.transcript && detailEvent && d.id === detailEvent.id && selectedId === d.id) { detailEvent.transcript = d.transcript; showDetail(detailEvent); }
+    } catch { /* messaggio non leggibile: si ignora */ }
+    onStored(null); refreshBadges(); nudgeJournal();
+  });
   // Allarmi di sistema: aprono, cambiano o si chiudono (il Registro li rilegge dal server).
   es.addEventListener('alert', nudgeJournal);
   es.addEventListener('alert-update', nudgeJournal);
@@ -519,12 +525,30 @@ function renderBulk() {
 }
 
 let selectedId = null;
+let detailEvent = null;
 const isPhone = () => matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)').matches;
 
 /** Lettore a destra (su telefono: schermata sopra la lista) con l'evento scelto nella lista a sinistra. */
+/** Testo parlato nel filmato (solo amministratore): si vede se c'è, e si può rifare. */
+function transcriptBlock(e) {
+  const tr = e.transcript;
+  return el('div', { class: 'transcript' },
+    el('h4', {}, `💬 ${t('ev.transcript')}${tr?.lang ? ` · ${tr.lang}` : ''}`),
+    tr ? el('p', { class: tr.text ? '' : 'note' }, tr.text || t('ev.noSpeech')) : null,
+    el('button', {
+      type: 'button', class: 'mini',
+      onclick: async (ev) => {
+        ev.target.disabled = true;
+        try { const r = await api('POST', `/api/events/${e.id}/transcribe`); if (r.queued) toast(t('ev.transcribeQueued')); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+        ev.target.disabled = false;
+      },
+    }, `↻ ${t(tr ? 'ev.retranscribe' : 'ev.transcribe')}`));
+}
+
 function showDetail(e) {
   const box = $('#ev-detail');
   selectedId = e.id;
+  detailEvent = e;
   for (const c of $$('.ev-card', $('#ev-results'))) c.classList.toggle('sel', Number(c.dataset.id) === e.id);
   box.classList.add('open');
   // Si guarda l'anteprima leggera (se già pronta); il filmato originale, alla massima qualità, si scarica.
@@ -560,6 +584,7 @@ function showDetail(e) {
         },
       }, `🔍 ${t('ev.analyzeVideo')}`) : null,
       e.meta?.videoAnalysis ? badge(t('ev.videoAnalysed', { n: e.meta.videoAnalysis.frames }), 'analysed') : null) : null,
+    isAdmin() && e.clip ? transcriptBlock(e) : null,
     isAdmin() && e.meta?.source === 'usb-import' ? el('div', { class: 'row' }, cameraPicker(() => [e.id], (r) => {
       e.camId = r.camId; e.camName = r.camName;
       for (const x of results) if (x.id === e.id) { x.camId = r.camId; x.camName = r.camName; }
@@ -733,6 +758,7 @@ function buildEventsTab() {
 
 // ---------- persone ----------
 async function loadPeople(kind = 'people') {
+  if (groupState && groupState.kind !== kind) groupState = null; // i gruppi proposti valgono solo per la scheda in cui sono stati calcolati
   const box = $('#ev-people');
   box.replaceChildren();
   let people = [];
@@ -933,8 +959,83 @@ async function loadPeople(kind = 'people') {
   const tools = el('div', { class: 'people-tools' },
     isPhone() ? null : el('button', { type: 'button', class: 'mini', onclick: () => { pref.set('peopleSplit', split ? '0' : '1'); loadPeople(kind); } }, t(split ? 'people.stack' : 'people.split')),
     named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint'), ' ', t('people.focusHint')) : null);
+  // «Raggruppa simili»: il server calcola in background e mostra l'avanzamento; i gruppi compaiono a lavoro finito. Le risposte
+  // aggiornano solo questo pannello (senza ricaricare la pagina); l'elenco sotto si rinfresca quando si chiude il pannello.
+  const groupPanel = el('div', { class: 'group-panel', hidden: true });
+  const paintGroups = () => {
+    const st = groupState?.kind === kind ? groupState : null;
+    groupPanel.hidden = !st;
+    if (!st) return;
+    st.repaint = paintGroups;
+    const close = el('button', { type: 'button', class: 'mini', onclick: () => { const stale = st.stale; groupState = null; if (stale) loadPeople(kind); else paintGroups(); } }, t('people.groupClose'));
+    if (st.running) {
+      groupPanel.replaceChildren(el('div', { class: 'ghead' },
+        el('b', {}, st.phase === 'cluster' ? t('people.groupCluster') : t('people.groupCompare', { n: st.done || 0, total: st.total || '…' })),
+        el('progress', { max: st.total || 1, value: st.done || 0 }), close));
+      return;
+    }
+    if (st.error) { groupPanel.replaceChildren(el('div', { class: 'ghead' }, el('b', { class: 'err' }, st.error), close)); return; }
+    const data = st.data || { groups: [], learned: { same: 0, apart: 0 }, threshold: 0, base: 1 };
+    const gone = st.gone;
+    const alive = data.groups.map((g) => ({ ...g, members: g.members.filter((m) => !gone.has(m.id)) })).filter((g) => g.members.length >= 2);
+    const answered = (msg, ids) => { for (const id of ids) gone.add(id); st.stale = true; refreshBadges(); if (msg) toast(msg); paintGroups(); };
+    const gcard = (g) => {
+      const ids = g.members.map((m) => m.id);
+      const nm = el('input', { type: 'text', maxLength: 60, placeholder: t('people.groupNamePh') });
+      const card = el('div', { class: 'gcard' });
+      const act = async (fn) => { // un clic alla volta per gruppo
+        if (card.classList.contains('busy')) return;
+        card.classList.add('busy');
+        try { await fn(); } catch (err) { toast(errorText(err), { kind: 'err' }); card.classList.remove('busy'); }
+      };
+      card.append(
+        el('div', { class: 'gthumbs' }, ...g.members.map((m) => el('div', { class: 'gm' },
+          m.crop ? el('img', { src: `/media/${m.crop}`, alt: '', onclick: () => showImage(m.crop) }) : el('div', { class: 'noimg' }, '·'),
+          el('button', { type: 'button', class: 'mini danger', title: t('people.groupNotOne'), onclick: () => act(async () => {
+            await api('POST', '/api/persons/groups/reject', { kind, ids, id: m.id });
+            answered(t('people.groupNoted'), [m.id]);
+          }) }, '✕')))),
+        el('div', { class: 'grow' },
+          g.into && el('button', { type: 'button', class: 'primary', onclick: () => act(async () => {
+            const r = await api('POST', '/api/persons/groups/accept', { kind, ids, into: g.into.id });
+            answered(t('people.groupDone', { n: r.merged }), ids);
+          }) }, t('people.groupInto', { name: g.into.name, n: Math.min(99, Math.round((g.into.sim / (data.base || 1)) * 100)) })),
+          nm,
+          el('button', { type: 'button', class: g.into ? '' : 'primary', onclick: () => act(async () => {
+            const r = await api('POST', '/api/persons/groups/accept', { kind, ids, name: nm.value });
+            answered(t('people.groupDone', { n: r.merged + 1 }), ids);
+          }) }, t('people.groupJoin', { n: ids.length })),
+          el('button', { type: 'button', onclick: () => act(async () => {
+            await api('POST', '/api/persons/groups/reject', { kind, ids, all: true });
+            answered(t('people.groupNoted'), ids);
+          }) }, t('people.groupNotAll'))));
+      return card;
+    };
+    groupPanel.replaceChildren(
+      el('div', { class: 'ghead' },
+        el('b', {}, alive.length ? t('people.groupTitle', { n: alive.length }) : t('people.groupNone')),
+        el('span', { class: 'note' }, t('people.groupLearned', { ...data.learned, thr: Math.round((data.threshold || 0) * 100) })),
+        data.truncated ? el('span', { class: 'note' }, t('people.groupTruncated')) : null, close),
+      ...alive.map(gcard));
+  };
+  const groupBtn = unknown.length > 1 ? el('button', {
+    type: 'button', class: 'mini',
+    onclick: async () => {
+      groupBtn.disabled = true;
+      try {
+        await api('POST', '/api/persons/groups/start', { kind });
+        groupState = { kind, running: true, phase: 'compare', done: 0, total: 0, gone: new Set(), repaint: paintGroups };
+        paintGroups();
+        pollGroups(groupState);
+      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally { groupBtn.disabled = false; }
+    },
+  }, t('people.group')) : null;
+  if (groupBtn) tools.append(groupBtn);
+  paintGroups();
+  if (groupState?.kind === kind && groupState.running) pollGroups(groupState); // tornati alla scheda mentre il calcolo prosegue
   box.append(
     tools,
+    groupPanel,
     pickBar,
     el('div', { class: 'people-cols' },
       el('div', { class: 'people-sec sec-named' }, head('people.secNamed', named.length),
@@ -1074,6 +1175,22 @@ async function loadPeople(kind = 'people') {
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
+let groupState = null; // «Raggruppa simili»: { kind, running, phase, done, total, data, gone (soggetti già trattati), stale, repaint }
+/** Chiede ogni secondo l'avanzamento del calcolo dei gruppi e ridisegna il pannello. */
+async function pollGroups(st) {
+  if (st.polling) return;
+  st.polling = true;
+  try {
+    for (;;) {
+      const s = await api('GET', `/api/persons/groups?kind=${st.kind}`);
+      Object.assign(st, { running: s.running, phase: s.phase, done: s.done, total: s.total, error: s.error ? errorText(new Error(s.error)) : null, data: s.result });
+      st.repaint?.();
+      if (!s.running) break;
+      await new Promise((r) => setTimeout(r, 1000));
+      if (groupState !== st) break;
+    }
+  } catch (err) { st.running = false; st.error = errorText(err); st.repaint?.(); } finally { st.polling = false; }
+}
 let reprocessTimer = null;
 let focusId = null; // registrato scelto: in cima ai "da identificare" i più somiglianti
 let focusSim = new Map(); // id da identificare -> somiglianza (0-1) rispetto al registrato scelto

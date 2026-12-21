@@ -732,7 +732,187 @@ dialog label.ev-emptyopt { display: flex; justify-content: flex-start; align-ite
 .update-btn { background: #2f81f7; color: #fff; border-color: #1f6feb; font-weight: 600; }
 .upd-notes { max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0 0 10px; padding: 8px 10px; background: #0003; border: 1px solid var(--border); border-radius: 8px; font: 12px/1.45 inherit; }
 .upd-foot { justify-content: flex-end; margin-top: 12px; }
+/* Raggruppa simili (Persone, Animali, Veicoli) */
+.group-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: #26303f; border: 1px solid var(--accent); border-radius: 8px; max-height: 60vh; overflow-y: auto; }
+.group-panel[hidden] { display: none; }
+.group-panel .ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.group-panel .gcard { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px; background: #1d2431; border-radius: 6px; }
+.group-panel .gthumbs { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 240px; }
+.group-panel .gm { position: relative; }
+.group-panel .gm img, .group-panel .gm .noimg { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
+.group-panel .gm button { position: absolute; top: 2px; right: 2px; padding: 0 5px; }
+.group-panel .grow { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; }
+.group-panel progress { flex: 1 1 160px; min-width: 120px; }
+.group-panel .gcard.busy { opacity: .5; pointer-events: none; }
+.tl-export progress { width: 160px; }
+.tl-day { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.tl-day input { width: 9.5em; flex: 0 0 auto; }
+.tl-labels .tl-track { padding: 0; }
+.tl-lrow { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; font-size: 12px; overflow: hidden; white-space: nowrap; }
+.tl-lrow span { overflow: hidden; text-overflow: ellipsis; }
+.tl-eye { flex: 0 0 auto; padding: 0 4px; line-height: 20px; background: none; border: 0; cursor: pointer; font-size: 14px; }
+.tl-eye.off { opacity: .3; filter: grayscale(1); }
+.tl-clip.off { opacity: .25; cursor: default; }
+.tl-menu { position: fixed; z-index: 10; display: flex; flex-direction: column; gap: 2px; min-width: 180px; padding: 6px; background: #1b212b; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px #000a; }
+.tl-menu button { text-align: left; }
 
+/* ==============================================================================================================   Aspetto 2026.12: barra laterale, barra di stato, riquadri con stato scritto, finestre. Solo presentazione.
+   Colori dal logo: inchiostro, pupilla azzurra per le azioni, ambra per gli allarmi. Nessun font o file esterno.
+   ===================================================================================================================== */
+:root {
+  --panel: #161b23; --raise: #1e2530; --border: #2b3240; --text: #e8edf4; --muted: #9ba6b6;
+  --rail: #0a0d12; --cyan: #5cc8ff; --blue-dim: #1f3b66; --amber: #ffb547; --focus: #a8e4ff; --railw: 84px; --tab: 64px;
+  --font: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+body { font: 14px/1.4 var(--font); font-variant-numeric: tabular-nums; }
+body:has(> #rail) { flex-direction: row; }
+#shell { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.skip { position: fixed; left: 8px; top: -60px; z-index: 100; background: var(--cyan); color: #06121c; padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 600; }
+.skip:focus { top: 8px; }
+
+/* Il fuoco si vede su ogni comando, anche sui riquadri e sul resto che si usa con la tastiera. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tile:focus-visible, #grid:focus-visible { outline-offset: -3px; }
+
+button, select, input { background: var(--raise); border-color: var(--border); border-radius: 10px; }
+button:hover { background: #28313f; }
+button.primary { background: var(--cyan); border-color: var(--cyan); color: #06121c; font-weight: 600; }
+button.primary:hover { background: #7fd6ff; filter: none; }
+.tabs button.on { background: var(--blue-dim); border-color: #3b82f6; color: var(--text); }
+button[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* barra laterale */
+#rail { flex: none; width: var(--railw); display: flex; flex-direction: column; gap: 6px; padding: 14px 8px; background: var(--rail); border-right: 1px solid var(--border); z-index: 30; }
+.rail-brand { display: grid; place-items: center; margin-bottom: 12px; border-radius: 12px; }
+.rail-brand img { border-radius: 10px; display: block; }
+.rail-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 2px; border: 0; border-radius: 14px; background: none; color: var(--muted); font-size: 12px; line-height: 1.2; text-align: center; }
+.rail-btn:hover { background: var(--raise); color: var(--text); }
+.rail-btn .ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rail-btn .ic .fill { fill: currentColor; stroke: none; }
+.rail-btn[aria-current="page"], .rail-btn[data-on] { background: var(--panel); color: var(--text); }
+.rail-btn[aria-current="page"]::before, .rail-btn[data-on]::before { content: ""; position: absolute; left: -8px; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--cyan); }
+.rail-btn .nbadge { position: absolute; top: 6px; right: 10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--amber); color: #1b1204; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+body[data-kiosk] #rail, body.kiosk #rail { display: none; }
+.rail-end { margin-top: auto; }
+#rail #btn-full[hidden] { display: none; }
+
+/* barra in alto */
+header { background: var(--bg); gap: 10px 14px; padding: 10px 16px; }
+header h1 { font-size: 18px; font-weight: 600; }
+.statusbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.statusbar:empty { display: none; }
+.st { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 130px; min-height: 44px; padding: 6px 12px; text-align: left; border-radius: 12px; background: var(--panel); border-color: var(--border); }
+.st .l { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.st .v { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.st .ic, .tile .state .ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st.warn { border-color: #6b5420; background: #221c0e; }
+.st.warn .l { color: #ffd48a; }
+.meter { display: block; height: 6px; border-radius: 99px; background: var(--raise); overflow: hidden; }
+.meter i { display: block; height: 100%; background: #4a78b8; }
+.st.warn .meter i { background: var(--amber); }
+header .usage { color: var(--muted); font-size: 12px; }
+
+/* riquadri: stato sempre scritto, con icona (mai solo il colore) */
+#grid { gap: 8px; padding: 8px; }
+.tile { border-radius: 14px; border: 1px solid var(--border); background: #05070a; }
+.tile::after { border-radius: 14px; }
+.tile .dot { display: none; }
+.tile .bar { padding: 8px 10px; gap: 8px; }
+.tile .name { font-size: 14px; }
+.tile .state { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 9px 0 6px; border-radius: 99px; background: #080b0fd1; border: 1px solid var(--border); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tile .state[data-s="live"] { color: #7be3b5; border-color: #2c6a53; }
+.tile .state[data-s="alert"] { background: var(--amber); color: #1b1204; border-color: var(--amber); }
+.tile .state[data-s="offline"] { color: #c3ccd9; border-style: dashed; border-color: #8793a5; }
+.tile .state[data-s="private"] { color: #ffb4b4; border-color: #8a4549; }
+.tile .state[data-s="asleep"], .tile .state[data-s="stopped"], .tile .state[data-s="connecting"] { color: var(--muted); }
+.tile[data-state="alert"] { border: 2px solid var(--amber); }
+.tile[data-state="offline"] { border-style: dashed; border-color: #4a5364; }
+.tile .tools button, .tile .priv-btn { border-radius: 8px; }
+
+/* il Registro fluttuante non copre la barra laterale */
+#journal { left: var(--railw); }
+
+/* finestre */
+dialog { border-radius: 18px; background: var(--panel); border-color: var(--border); }
+dialog::backdrop { background: #05070acc; }
+.dlg-head { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+fieldset { border-radius: 14px; background: #121720; border-color: var(--border); }
+#settings .dlg-body { display: grid; gap: 12px; align-content: start; }
+#settings .dlg-body > fieldset { margin: 0; }
+#settings .actions { position: sticky; bottom: 0; margin-top: 10px; padding-top: 10px; background: var(--panel); border-top: 1px solid var(--border); }
+@media (min-width: 701px) { #settings.wide { width: min(860px, calc(100vw - 32px)); } }
+.tile .tools button, #user-menu button { min-height: 32px; }
+
+/* sul telefono in verticale: barra delle sezioni in basso */
+@media (max-width: 700px) and (orientation: portrait) {
+  body:has(> #rail) { flex-direction: column-reverse; }
+  #rail { width: auto; flex-direction: row; justify-content: space-around; gap: 0; padding: 0 0 env(safe-area-inset-bottom); border-right: 0; border-top: 1px solid var(--border); position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--tab) + env(safe-area-inset-bottom)); }
+  .rail-brand, #btn-full { display: none; }
+  .rail-btn { flex: 1; min-height: var(--tab); border-radius: 0; }
+  .rail-btn[aria-current="page"]::before, .rail-btn[data-on]::before { left: 28%; right: 28%; top: 0; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  #shell { padding-bottom: calc(var(--tab) + env(safe-area-inset-bottom)); }
+  .statusbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); width: 100%; }
+  .st { min-width: 0; }
+  #journal { left: 0; bottom: calc(var(--tab) + 8px + env(safe-area-inset-bottom)); }
+  header .usage, header .host-url { display: none; }
+  header { padding: calc(8px + env(safe-area-inset-top)) 12px 8px; gap: 8px; }
+  #donate-spot { order: 5; }
+  .tile .bar { flex-wrap: wrap; }
+  .tile .tools { order: 3; width: 100%; justify-content: flex-end; margin-left: 0; }
+  #settings label.srow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #settings .dlg-body { padding-right: 0; }
+}
+/* telefono in orizzontale: barra laterale compatta, solo icone con il nome nel tooltip */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root { --railw: 60px; }
+  #rail { padding: 8px 4px; gap: 2px; overflow-y: auto; }
+  .rail-brand { margin-bottom: 4px; } .rail-brand img { width: 36px; height: 36px; }
+  .rail-btn { min-height: 52px; }
+  .rail-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .rail-btn[aria-current="page"]::before, .rail-btn[data-on]::before { left: -4px; }
+  .statusbar, header .usage, header .host-url, #count { display: none; }
+  header { padding: 6px 12px; flex-wrap: nowrap; }
+  header button { min-height: 40px; }
+}
+/* schermi a tocco: bersagli da almeno 44 px sui comandi principali */
+@media (pointer: coarse) {
+  button, select, .btn-link, #btn-user { min-height: 44px; }
+  header button, header select { min-height: 44px; }
+  .tile .tools button, .tile .priv-btn, #user-menu button { min-height: 36px; min-width: 36px; }
+  dialog input:not([type="checkbox"]):not([type="radio"]), dialog select { min-height: 44px; }
+}
+/* movimento ridotto: niente animazioni né transizioni; il lampo di allarme resta come cornice ferma */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
+}
+.view-pick select { width: auto; max-width: 190px; }
+header .host-url { font-size: 12px; color: var(--muted); }
+/* l'attributo hidden vince sulle regole delle finestre (prima la casella «video importati» restava visibile) */
+dialog [hidden] { display: none !important; }
+
+/* barre di comandi nelle finestre (timeline, eventi, importazione): tutto sulla stessa riga base, stessa altezza */
+:root { --ctl: 36px; }
+button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: var(--ctl); }
+@media (pointer: coarse) { :root { --ctl: 44px; } }
+.tl-bar, .ev-bulk, .srow-inline, .bell-controls, .row { align-items: center; }
+dialog .tl-bar label, dialog .srow-inline label, dialog .bell-controls label, dialog .ev-bulk label { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+dialog .tl-bar input:not([type="checkbox"]):not([type="range"]), dialog .tl-bar select, dialog .srow-inline input, dialog .srow-inline select { margin: 0; width: auto; }
+dialog input[type="checkbox"], dialog input[type="radio"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--cyan); }
+dialog label.check { align-items: center; gap: 8px; }
+dialog label.check input { margin-top: 0; }
+dialog .tl-bar input[type="range"] { width: 140px; min-height: 0; padding: 0; margin: 0; background: none; border: 0; accent-color: var(--cyan); }
+.tl-bar > .tl-info { flex: 1 1 200px; }
+.tl-eye, .tl-lrow button { min-height: 0; }
+#ev-chips:empty, #ev-bulk:empty, .chips:empty { display: none; min-height: 0; margin: 0; }
+/* l'anello del focus non viene tagliato dai contenitori che scorrono (ricerca nelle impostazioni, elenchi nelle finestre) */
+.dlg-body { padding: 4px 6px 0 4px; }
+.set-search-bar { padding: 4px 4px 10px; margin: 0 -4px; }
+.set-search-bar .set-search:focus-visible, dialog .dlg-body input:focus-visible, dialog .dlg-body select:focus-visible { outline-offset: -2px; }
+/* riquadri piccoli (finestra stretta): i pulsanti vanno a capo sotto il nome invece di uscire dal riquadro */
+.tile .bar { flex-wrap: wrap; row-gap: 4px; }
+.tile .name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .tools { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+=======
 /* Ricerca nelle impostazioni */
 .set-search-bar { position: sticky; top: 0; z-index: 2; background: var(--panel, var(--bg, #fff)); padding: 0 0 8px; }
 .set-search-bar .set-search { width: 100%; box-sizing: border-box; }

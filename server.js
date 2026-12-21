@@ -23,6 +23,7 @@ import * as eufyLogin from './lib/eufy-login.js';
 import * as events from './lib/events.js';
 import * as db from './lib/db.js';
 import * as recognition from './lib/recognition.js';
+import * as transcribe from './lib/transcribe.js';
 import * as eufyPush from './lib/eufy-push.js';
 import { cleanSkipKinds } from './lib/record-policy.js';
 import { cleanAudioFilter } from './lib/audio-filter.js';
@@ -1496,6 +1497,7 @@ front.listen(PORT, HOST, () => {
   privacy.start(() => cameras);
   haLib.startPolling(() => cameras.flatMap((c) => (c.ha || []).map((h) => h.entity)));
   recognition.start();
+  transcribe.start();
   archive.start();
   battery.start(() => cameras);
   hazard.start(() => cameras, events.raise);
