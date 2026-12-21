@@ -912,7 +912,6 @@ dialog .tl-bar input[type="range"] { width: 140px; min-height: 0; padding: 0; ma
 .tile .bar { flex-wrap: wrap; row-gap: 4px; }
 .tile .name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .tools { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-=======
 /* Ricerca nelle impostazioni */
 .set-search-bar { position: sticky; top: 0; z-index: 2; background: var(--panel, var(--bg, #fff)); padding: 0 0 8px; }
 .set-search-bar .set-search { width: 100%; box-sizing: border-box; }
