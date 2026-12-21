@@ -35,11 +35,9 @@ export function ticks(from, to, step) {
 // ---------- riproduzione a orologio ----------
 export const endOf = (c) => c.ts + c.dur * 1000;
 
-/** Filmati in corso all'istante `t`, uno per telecamera (il più recente se si sovrappongono), in ordine di inizio. */
+/** Filmati in corso all'istante `t`, tutti (anche della stessa telecamera, se si sovrappongono), in ordine di inizio. */
 export function activeAt(clips, t) {
-  const byCam = new Map();
-  for (const c of clips) if (c.ts <= t && t < endOf(c) && !(byCam.get(c.camId)?.ts > c.ts)) byCam.set(c.camId, c);
-  return [...byCam.values()].sort((a, b) => a.ts - b.ts);
+  return clips.filter((c) => c.ts <= t && t < endOf(c)).sort((a, b) => a.ts - b.ts || a.id - b.id);
 }
 
 /** Per saltare i vuoti: il prossimo inizio dopo `t`, oppure null. */

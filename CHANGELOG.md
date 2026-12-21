@@ -4,8 +4,14 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Changed
+- Extract 24-hour video moved from Settings to the Timeline (administrator): it uses the day and camera chosen there. The extracted video is now temporary: it stays downloadable for 24 hours, or until another one is requested (the previous file is deleted at once), then it is removed from `data/exports`.
+
 ### Added
 - Audio transcription of events (`lib/transcribe.js`, off by default because it stores what people say near the cameras): when an event's video is ready, the speech in it is transcribed on this computer with Whisper (ONNX, run by onnxruntime-web in a low-priority child process; no audio or text ever leaves the machine) and shown to the administrator in the event details, with a button to transcribe again. Settings → Audio transcription has a checkbox to turn it on for every new event (the administrator can always transcribe a single event from its details), the spoken language (Italian by default; English, French, German, Spanish, Portuguese, Dutch, or detected automatically) and the model (`base`, ~77 MB, or the more accurate and slower `small`, ~250 MB). Silence and noise are skipped (no invented sentences), at most 5 minutes of audio per event are transcribed, and the text is stored in a new `transcript` column of the events table. The models are not installed by default: `node tools/get-models.mjs --transcribe[=small]` downloads them (SHA-256 checked) and `deploy/install.sh --with-models` now includes the base one. API (administrator): `GET /api/transcription/status`, `POST /api/events/:id/transcribe`.
+- Timeline: right-click a video to open it in Events or (administrator, with confirmation) delete it.
+- Timeline: videos that overlap in time are now all shown together (one tile each, also from the same camera); an eye icon on every row of the track list hides or shows that row's videos; a "Hide vehicles" option hides every video with a vehicle.
+- Timeline: whole-day picker (date field plus previous/next day buttons) that shows a full day from midnight to midnight.
 
 ## 2026.12.7 — 2026-12-19
 
