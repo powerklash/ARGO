@@ -82,3 +82,16 @@ test('immagine e anteprima vanno nell\'archivio col filmato, e si completano gli
     for (const rel of [fresh.clip, fresh.snapshot, fresh.preview]) assert.ok(gone.remote.includes(rel), `${rel} non tra i file da cancellare nell'archivio`);
   } finally { fs.rmSync(target, { recursive: true, force: true }); }
 });
+
+test('evento cancellato mentre si copia: le copie nell\'archivio vengono tolte', async () => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'argo-arcdest-'));
+  const d = (archive.setConfig({ driver: 'folder', target, dir: 'cam-app', enabled: true, afterDays: 7 }), archive.__test.driver());
+  const originalPut = d.put;
+  try {
+    await d.probe();
+    const e = addEvent(Date.now() - 40 * DAY, 'gone');
+    d.put = async function (abs, rel) { await originalPut.call(this, abs, rel); db.deleteEvent(e.id); };
+    await archive.run();
+    assert.equal(fs.existsSync(path.join(target, 'cam-app', e.clip)), false);
+  } finally { d.put = originalPut; fs.rmSync(target, { recursive: true, force: true }); }
+});
