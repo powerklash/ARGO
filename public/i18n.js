@@ -84,6 +84,7 @@ add({
   'tl.noVehicles': ['Nascondi veicoli', 'Hide vehicles', 'Masquer les véhicules', 'Fahrzeuge ausblenden', 'Ocultar vehículos'],
   'tl.eyeHide': ['Nascondi questa riga', 'Hide this row', 'Masquer cette ligne', 'Diese Zeile ausblenden', 'Ocultar esta fila'],
   'tl.eyeShow': ['Mostra questa riga', 'Show this row', 'Afficher cette ligne', 'Diese Zeile einblenden', 'Mostrar esta fila'],
+  'tl.openInEvents': ['Apri in Eventi', 'Open in Events', 'Ouvrir dans Événements', 'In Ereignissen öffnen', 'Abrir en Eventos'],
   'tl.zoom': ['Zoom', 'Zoom', 'Zoom', 'Zoom', 'Zoom'],
   'tl.speed': ['Velocità', 'Speed', 'Vitesse', 'Tempo', 'Velocidad'],
   'tl.prev': ['Filmato precedente', 'Previous clip', 'Vidéo précédente', 'Vorheriger Clip', 'Vídeo anterior'],

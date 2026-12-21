@@ -1,7 +1,8 @@
 // Timeline come in un programma di montaggio: sopra il lettore, sotto le tracce (una per telecamera) con i filmati
 // posizionati nel tempo. Play li riproduce uno dopo l'altro in ordine di orario; il cursore rosso segue la riproduzione.
 import { t, fmtDate } from './i18n.js';
-import { state, $, api, el, toast, errorText, pref } from './state.js';
+import { state, $, api, el, toast, errorText, pref, isAdmin } from './state.js';
+import { openEventById } from './events.js';
 import { dayExportBar } from './day-export.js';
 import { layoutTracks, tickStep, ticks, endOf, activeAt, nextStart } from './timeline-layout.js';
 
@@ -149,6 +150,36 @@ async function load(a, b, isDay = false) {
   if (firstShown >= 0) select(firstShown); else sync();
 }
 
+/** Tasto destro su un filmato: aprirlo in Eventi o (solo amministratore) cancellarlo. */
+function clipMenu(c, x, y) {
+  if (!ui) return;
+  closeMenu();
+  const when = `${c.camName} · ${fmtDate(c.ts, { dateStyle: 'short', timeStyle: 'medium' })}`;
+  const item = (label, fn, cls = '') => el('button', { type: 'button', class: cls, onclick: () => { closeMenu(); fn(); } }, label);
+  const menu = el('div', { class: 'tl-menu', style: `left:${Math.min(x, innerWidth - 200)}px;top:${Math.min(y, innerHeight - 110)}px` },
+    el('div', { class: 'note' }, when),
+    item(t('tl.openInEvents'), () => { setPlaying(false); openEventById(c.id); }),
+    isAdmin() ? item(t('ev.delete'), async () => {
+      if (!confirm(t('ev.deleteConfirm'))) return;
+      try { await api('DELETE', `/api/events/${c.id}`); } catch (err) { toast(errorText(err), { kind: 'err' }); return; }
+      if (!ui) return;
+      clips = clips.filter((x) => x.id !== c.id);
+      hidden.delete(c.id);
+      dropTile(c.id);
+      current = -1;
+      draw(true);
+      sync();
+    }, 'danger') : null);
+  ui.dlg.append(menu);
+  const away = (e) => {
+    if (e.type === 'pointerdown' && e.target.closest?.('.tl-menu')) return; // the click on an item still has to arrive
+    for (const type of ['pointerdown', 'keydown']) document.removeEventListener(type, away, true);
+    menu.remove();
+  };
+  setTimeout(() => { for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, away, true); });
+}
+function closeMenu() { ui?.dlg.querySelector('.tl-menu')?.remove(); }
+
 /** Ridisegna righello e tracce; con `keep` resta centrato sul punto che si stava guardando. */
 function draw(keep = false) {
   if (!ui) return;
@@ -172,6 +203,7 @@ function draw(keep = false) {
       style: `left:${x(c.ts)}px;width:${Math.max(MIN_PX, c.dur * 1000 * pxPerMs)}px;top:${r * ROW_H + 2}px`,
       title: `${c.camName} · ${t(`kind.${c.kind}`)} · ${fmtDate(c.ts, { dateStyle: 'short', timeStyle: 'medium' })}`,
       onclick: () => { select(index.get(c.id)); setPlaying(true); },
+      oncontextmenu: (e) => { e.preventDefault(); clipMenu(c, e.clientX, e.clientY); },
     }, t(`kind.${c.kind}`))))));
   canvas.style.width = `${width}px`;
   canvas.replaceChildren(ruler, ...lanes, head);
