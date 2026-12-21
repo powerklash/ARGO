@@ -21,7 +21,11 @@ test('archived clip, image and preview are still served, listed in Events and in
     cwd: ROOT, stdio: 'ignore',
     env: { ...process.env, DATA_DIR: data, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'Test-pass-1234' },
   });
-  t.after(() => { srv.kill('SIGKILL'); fs.rmSync(data, { recursive: true, force: true }); fs.rmSync(target, { recursive: true, force: true }); });
+  t.after(async () => {
+    if (srv.exitCode === null) { const exited = new Promise((r) => srv.once('exit', r)); srv.kill('SIGKILL'); await exited; }
+    // On Windows the database opened by this process (and the server's files) can keep the folder busy: cleanup is best effort.
+    for (const dir of [data, target]) { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* left in the temp folder */ } }
+  });
   for (let i = 0; ; i++) {
     try { if ((await fetch(`${B}/healthz`)).ok) break; } catch { /* not listening yet */ }
     assert.ok(i < 100, 'server did not start');
