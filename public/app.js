@@ -806,6 +806,7 @@ function openDialog(cam = null, preset = null) {
   form.elements.wakeLimit.placeholder = String(state.settings?.wakeLimit ?? 60);
   form.elements.alerts.checked = cam ? cam.alerts : true;
   form.elements.saveEvents.checked = cam ? cam.saveEvents : true;
+  form.elements.audioFilter.value = cam?.audioFilter || 'off';
   // Una casella per tipo di evento: spuntata = si registra.
   $('#rec-kinds .kind-checks').replaceChildren(...['person', 'vehicle', 'pet', 'package', 'visitor', 'face', 'motion'].map((k) =>
     el('label', { class: 'check' }, el('input', { type: 'checkbox', name: 'rec_kind', value: k, checked: !cam?.skipKinds?.includes(k) }), el('span', {}, t(`kind.${k}`)))));
@@ -942,6 +943,7 @@ form.addEventListener('submit', async (e) => {
     wakeLimit: form.elements.wakeLimit.value,
     alerts: form.elements.alerts.checked,
     saveEvents: form.elements.saveEvents.checked,
+    audioFilter: form.elements.audioFilter.value,
     skipKinds: [...form.querySelectorAll('input[name=rec_kind]')].filter((i) => !i.checked).map((i) => i.value),
     notify: Object.fromEntries([...form.querySelectorAll('select[name=notify_kind]')].filter((s) => s.value).map((s) => [s.dataset.kind, s.value])),
     params,
