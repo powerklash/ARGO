@@ -724,7 +724,9 @@ button.fillbtn { background: linear-gradient(to right, rgba(80, 160, 255, .55) v
 
 .host-url { font-size: 12px; color: var(--muted); white-space: nowrap; user-select: all; }
 .host-url b { color: inherit; font-weight: 600; }
-.ev-emptyopt { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; margin-bottom: 6px; }
+dialog label.ev-emptyopt { display: flex; justify-content: flex-start; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+.ev-emptyopt input[type=checkbox] { width: auto; flex: none; margin: 0; }
+.ev-emptyopt[hidden] { display: none; }
 /* Avviso di nuova versione (barra in alto, solo amministratore) */
 #update-spot:empty { display: none; }
 .update-btn { background: #2f81f7; color: #fff; border-color: #1f6feb; font-weight: 600; }
