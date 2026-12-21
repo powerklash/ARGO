@@ -732,6 +732,29 @@ dialog label.ev-emptyopt { display: flex; justify-content: flex-start; align-ite
 .update-btn { background: #2f81f7; color: #fff; border-color: #1f6feb; font-weight: 600; }
 .upd-notes { max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0 0 10px; padding: 8px 10px; background: #0003; border: 1px solid var(--border); border-radius: 8px; font: 12px/1.45 inherit; }
 .upd-foot { justify-content: flex-end; margin-top: 12px; }
+/* Raggruppa simili (Persone, Animali, Veicoli) */
+.group-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: #26303f; border: 1px solid var(--accent); border-radius: 8px; max-height: 60vh; overflow-y: auto; }
+.group-panel[hidden] { display: none; }
+.group-panel .ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.group-panel .gcard { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px; background: #1d2431; border-radius: 6px; }
+.group-panel .gthumbs { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 240px; }
+.group-panel .gm { position: relative; }
+.group-panel .gm img, .group-panel .gm .noimg { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
+.group-panel .gm button { position: absolute; top: 2px; right: 2px; padding: 0 5px; }
+.group-panel .grow { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; }
+.group-panel progress { flex: 1 1 160px; min-width: 120px; }
+.group-panel .gcard.busy { opacity: .5; pointer-events: none; }
+.tl-export progress { width: 160px; }
+.tl-day { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.tl-day input { width: 9.5em; flex: 0 0 auto; }
+.tl-labels .tl-track { padding: 0; }
+.tl-lrow { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; font-size: 12px; overflow: hidden; white-space: nowrap; }
+.tl-lrow span { overflow: hidden; text-overflow: ellipsis; }
+.tl-eye { flex: 0 0 auto; padding: 0 4px; line-height: 20px; background: none; border: 0; cursor: pointer; font-size: 14px; }
+.tl-eye.off { opacity: .3; filter: grayscale(1); }
+.tl-clip.off { opacity: .25; cursor: default; }
+.tl-menu { position: fixed; z-index: 10; display: flex; flex-direction: column; gap: 2px; min-width: 180px; padding: 6px; background: #1b212b; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px #000a; }
+.tl-menu button { text-align: left; }
 
 /* ==============================================================================================================   Aspetto 2026.12: barra laterale, barra di stato, riquadri con stato scritto, finestre. Solo presentazione.
    Colori dal logo: inchiostro, pupilla azzurra per le azioni, ambra per gli allarmi. Nessun font o file esterno.

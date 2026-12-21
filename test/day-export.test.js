@@ -58,3 +58,29 @@ test('estrazione 24 ore: un solo MP4, sovrapposti in fila, illeggibili saltati',
   assert.ok(fs.existsSync(path.join(db.EVENTS_DIR, '2031-06-01/cam_11111111_a.mp4')), 'gli originali restano');
   assert.equal(fs.readdirSync(dx.EXPORT_DIR).filter((f) => f.startsWith('work-')).length, 0, 'niente file temporanei');
 });
+
+test('video 24 ore temporaneo: scade dopo 24 ore e un nuovo lavoro toglie il precedente', { skip: !hasFfmpeg && 'ffmpeg non installato' }, async () => {
+  const day = Date.UTC(2032, 2, 1);
+  makeClip('2032-03-01/cam_33333333_a.mp4', '320x240', 1);
+  ev(day + 1000, 'cam_33333333', '2032-03-01/cam_33333333_a.mp4');
+  const wait = async () => { for (let i = 0; dx.status().state === 'running'; i++) { assert.ok(i < 300, 'troppo lento'); await sleep(200); } };
+  dx.start({ from: day, to: day + 86400_000 });
+  await wait();
+  const first = dx.outputFile();
+  assert.ok(first);
+  const st = dx.status();
+  assert.ok(Math.abs(st.expiresAt - Date.now() - dx.TTL) < 60_000, 'scade fra 24 ore');
+  // un nuovo video toglie subito il precedente
+  dx.start({ from: day, to: day + 86400_000 });
+  assert.equal(fs.existsSync(first), false, 'il vecchio file è già stato tolto');
+  assert.equal(dx.outputFile(), null);
+  await wait();
+  const second = dx.outputFile();
+  assert.ok(second);
+  // dopo 24 ore non è più scaricabile e il file sparisce
+  const realNow = Date.now;
+  Date.now = () => realNow() + dx.TTL + 1000;
+  try { assert.equal(dx.outputFile(), null); } finally { Date.now = realNow; }
+  assert.equal(fs.existsSync(second), false, 'file scaduto cancellato');
+  assert.equal(dx.status().available, false);
+});
