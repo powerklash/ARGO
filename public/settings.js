@@ -8,6 +8,7 @@ import { usbSection } from './usb.js';
 import { updateSection } from './update.js';
 import { importSection, dayExportSection } from './import.js';
 import { pushSection } from './push.js';
+import { applySearch } from './settings-search.js';
 
 const FLASH_KINDS = ['person', 'vehicle', 'pet', 'face', 'package', 'motion'];
 let app = null;
@@ -640,8 +641,17 @@ function systemSection() {
 // ---------- finestra ----------
 async function build() {
   const s = state.settings;
-  const body = $('#settings-body');
+  let body = $('#settings-body');
   body.replaceChildren();
+  const content = el('div');
+  const empty = el('p', { class: 'note', hidden: true }, t('set.searchNone'));
+  const search = el('input', { type: 'search', class: 'set-search', placeholder: t('set.searchPlaceholder'), 'aria-label': t('set.search'), autocomplete: 'off' });
+  const refilter = () => { empty.hidden = !search.value.trim() || applySearch(content, search.value) > 0; if (!search.value.trim()) applySearch(content, ''); };
+  search.addEventListener('input', refilter);
+  // Alcune sezioni si riempiono dopo (stato dei dischi, di Eufy…): il filtro si rifà quando arrivano.
+  new MutationObserver(() => { if (search.value.trim()) refilter(); }).observe(content, { childList: true, subtree: true });
+  body.append(el('div', { class: 'set-search-bar' }, search), empty, content);
+  body = content;
 
   // Generale
   const lang = el('select');
