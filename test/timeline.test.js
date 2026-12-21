@@ -21,7 +21,7 @@ test('le tacche hanno un passo leggibile', () => {
 
 test('orologio: filmati in corso e salto dei vuoti', () => {
   const list = [clip(1, 'A', 0, 10), clip(2, 'B', 5, 10), clip(3, 'A', 8, 4), clip(4, 'A', 100, 5)];
-  assert.deepEqual(activeAt(list, 9000).map((c) => c.id), [2, 3]); // per A vale il più recente
+  assert.deepEqual(activeAt(list, 9000).map((c) => c.id), [1, 2, 3]); // anche quelli della stessa telecamera, insieme
   assert.deepEqual(activeAt(list, 50_000), []);
   assert.equal(nextStart(list, 20_000), 100_000);
   assert.equal(nextStart(list, 200_000), null);
