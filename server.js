@@ -446,9 +446,9 @@ function serveMedia(req, res, rel, user) {
   }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) {
-      // Filmato spostato nell'archivio di rete: lo si riprende (poi resta un po' in cache) e si serve da lì. Solo se il
-      // database dice che è archiviato: un nome inventato non deve far partire un collegamento al NAS.
-      if (archive.isConfigured() && archive.CLIP_RE.test(relPosix) && db.isClipArchived(relPosix)) {
+      // Filmato, immagine o anteprima spostati nell'archivio di rete: li si riprende (poi restano un po' in cache) e si servono
+      // da lì. Solo se il database dice che sono archiviati: un nome inventato non deve far partire un collegamento al NAS.
+      if (archive.isConfigured() && archive.MEDIA_RE.test(relPosix) && db.isMediaArchived(relPosix)) {
         archive.cachedFile(relPosix).then((cached) => sendFile(req, res, cached)).catch((e) => {
           console.error(`[archivio] ${relPosix}: ${e.message}`);
           if (!res.headersSent) res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Archivio non raggiungibile');
