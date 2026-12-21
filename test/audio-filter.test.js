@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { audioFilterArgs, cleanAudioFilter } from '../lib/audio-filter.js';
+import { audioFilterArgs, cleanAudioFilter, go2rtcAudioFilter } from '../lib/audio-filter.js';
 
 test('filtro audio: valori ammessi e argomenti ffmpeg', () => {
   assert.equal(cleanAudioFilter('strong'), 'strong');
@@ -14,6 +14,13 @@ test('filtro audio: valori ammessi e argomenti ffmpeg', () => {
     assert.equal(a[0], '-af');
     assert.match(a[1], /afftdn/);
   }
+});
+
+test('filtro audio: parametro go2rtc per il video in diretta', () => {
+  assert.equal(go2rtcAudioFilter({}), '');
+  const p = go2rtcAudioFilter({ audioFilter: 'light' });
+  assert.match(p, /^#raw=-af .*afftdn/);
+  assert.ok(!p.includes('#', 1)); // un solo parametro: non rompe l'URL del flusso
 });
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;

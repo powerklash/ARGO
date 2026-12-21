@@ -5,6 +5,7 @@ import { state, $, $$, api, el, toast, camById, pref, errorText, isAdmin } from 
 import './player.js';
 import { streamName } from './stream-name.js';
 import { svgIcon, subjectIconName } from './icons.js';
+import { motionSegments } from './motion-segments.js';
 
 let app = null;
 
@@ -242,7 +243,6 @@ let emptyMode = false; // elenco dei video dove non è stato riconosciuto nulla
 let emptyImported = false; // ...compresi i video importati da USB
 let tags = []; // tag di filtro scelti: { g: 'kind'|'vtype'|'color'|'subject', v, label }
 let focusCam = null;
-const openSamples = new Set(); // soggetti con l'elenco delle immagini aperto
 let live = null; // aggiornamento della lista all'arrivo di un nuovo evento
 
 export function chipText(c) {
@@ -612,12 +612,34 @@ function showDetail(e) {
   if (video && e.tracks) attachTracks(video, media, e.tracks, boxBtn);
 }
 
+// ---------- barra dei movimenti: sotto il lettore, un segno rosso dove qualcosa si muove (clic = salta lì) ----------
+function addMotionBar(video, wrap, data) {
+  const host = wrap.parentElement;
+  if (!host) return;
+  const bar = el('div', { class: 'mvbar', title: t('ev.motionBar') });
+  host.classList.add('has-mv');
+  host.append(bar);
+  const paint = () => {
+    const dur = video.duration;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+    const segs = motionSegments(data.boxes, { gap: 1.6 / (data.fps || 2), duration: dur });
+    bar.replaceChildren(...segs.map((s) => el('button', {
+      type: 'button', class: 'mv', title: fmtClock(s.from),
+      style: `left:${(s.from / dur) * 100}%;width:max(3px,${((s.to - s.from) / dur) * 100}%)`,
+      onclick: () => { video.currentTime = s.from; video.play?.().catch(() => {}); },
+    })));
+  };
+  if (video.readyState >= 1) paint(); else video.addEventListener('loadedmetadata', paint, { once: true });
+}
+const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
 // ---------- riquadro rosso che segue la figura (sovraimpressione: nel video non viene inciso nulla) ----------
 function attachTracks(video, wrap, rel, btn) {
   fetch(`/media/${rel}`).then((r) => r.json()).then((data) => {
     if (!data.boxes?.some(([, b]) => b.length)) return;
     const layer = el('div', { class: 'trk' });
     wrap.append(layer);
+    addMotionBar(video, wrap, data);
     const frames = data.boxes;
     const gap = 1.6 / (data.fps || 2); // oltre questo intervallo un riquadro non viene più disegnato
     const iou = (a, b) => {
@@ -757,8 +779,45 @@ function buildEventsTab() {
 }
 
 // ---------- persone ----------
+/**
+ * «Identifica tra sconosciuti»: popup con i soggetti ancora senza nome che somigliano a `p` (il server li ordina dal più
+ * simile), da spuntare e importare sotto `p`. `byId` = soggetti della scheda; `merge(ids, intoId)` esegue l'unione.
+ */
+async function identifyAmongUnknown(p, byId, thr, merge) {
+  const list = el('div', { class: 'ident-list' }, el('p', { class: 'note' }, '…'));
+  const importBtn = el('button', { type: 'button', class: 'primary', disabled: true });
+  const chosen = new Set();
+  const dlg = el('dialog', { class: 'wide-sm ident' }, el('h2', {}, t('people.identTitle', { name: p.name })), el('p', { class: 'note' }, t('people.identHint')), list);
+  const paintFoot = () => { importBtn.textContent = t('people.identImport', { n: chosen.size }); importBtn.disabled = !chosen.size; };
+  const close = () => dlg.close();
+  let shown = [];
+  const checks = new Map();
+  const setAll = (on) => { for (const r of shown) { if (on) chosen.add(r.id); else chosen.delete(r.id); checks.get(r.id).checked = on; } paintFoot(); };
+  importBtn.onclick = async () => { const ids = [...chosen]; close(); await merge(ids, p.id); };
+  dlg.append(el('div', { class: 'row ident-foot' },
+    el('button', { type: 'button', onclick: () => setAll(true) }, t('people.pickAll')),
+    el('button', { type: 'button', onclick: () => setAll(false) }, t('people.pickNone')),
+    importBtn, el('button', { type: 'button', onclick: close }, t('btn.close'))));
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  paintFoot();
+  try {
+    shown = (await api('GET', `/api/persons/${p.id}/similar`)).filter((r) => byId.get(r.id) && !byId.get(r.id).name);
+  } catch (err) { list.replaceChildren(el('p', { class: 'note err' }, errorText(err))); return; }
+  if (!shown.length) { list.replaceChildren(el('p', { class: 'note' }, t('people.identEmpty'))); return; }
+  list.replaceChildren(...shown.map((r) => {
+    const s = byId.get(r.id);
+    const ck = el('input', { type: 'checkbox', onchange: (ev) => { if (ev.target.checked) chosen.add(r.id); else chosen.delete(r.id); paintFoot(); } });
+    checks.set(r.id, ck);
+    return el('label', { class: 'ident-item' },
+      s.crop ? el('img', { src: `/media/${s.crop}`, alt: '', loading: 'lazy' }) : el('div', { class: 'noimg' }, '·'),
+      el('span', { class: 'note' }, `${Math.min(99, Math.max(0, Math.round((r.sim / thr) * 100)))}%`), ck);
+  }));
+}
+
 async function loadPeople(kind = 'people') {
-  if (groupState && groupState.kind !== kind) groupState = null; // i gruppi proposti valgono solo per la scheda in cui sono stati calcolati
   const box = $('#ev-people');
   box.replaceChildren();
   let people = [];
@@ -791,7 +850,7 @@ async function loadPeople(kind = 'people') {
       } }),
       el('span', {}, autoOk ? t(objAuto ? 'people.autoObj' : 'people.auto') : t('people.autoNeed', { min: autoMin, n: p.faces })));
     // Immagini imparate da questo soggetto: da qui si tolgono o si spostano quelle assegnate per errore.
-    const samples = el('div', { class: 'samples', hidden: true });
+    const samples = el('div', { class: 'samples' });
     const loadSamples = async () => {
       samples.replaceChildren(el('p', { class: 'note' }, '…'));
       let list = [];
@@ -800,7 +859,7 @@ async function loadPeople(kind = 'people') {
         const move = el('select', { class: 'mini' }, new Option(t('people.sampleMove'), ''), ...others(p).map((o) => new Option(o.name || `${t('people.unknown')} #${o.id}`, o.id)), new Option(t('people.sampleNew'), 'new'));
         move.onchange = async () => {
           if (!move.value) return;
-          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadPeople(kind); /* ricarica conteggi e miniature di tutte le schede; gli elenchi già aperti restano aperti */ } catch (err) { toast(errorText(err), { kind: 'err' }); }
+          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadPeople(kind); /* ricarica conteggi e miniature delle schede */ loadSamples(); } catch (err) { toast(errorText(err), { kind: 'err' }); }
         };
         return el('div', { class: 'sample' },
           f.crop ? el('img', { src: `/media/${f.crop}`, alt: '', loading: 'lazy', onclick: () => showImage(f.crop, f.snapshot) }) : el('div', { class: 'noimg' }, '·'),
@@ -810,13 +869,24 @@ async function loadPeople(kind = 'people') {
             type: 'button', class: 'danger mini', title: t('people.sampleRemove'),
             onclick: async () => {
               if (!confirm(t('people.sampleConfirm'))) return;
-              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadPeople(kind); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadPeople(kind); loadSamples(); } catch (err) { toast(errorText(err), { kind: 'err' }); }
             },
           }, '✕ ' + t('people.sampleRemove')));
       };
       samples.replaceChildren(...(list.length ? list.map(sample) : [el('p', { class: 'note' }, t('people.noSamples'))]));
     };
-    if (openSamples.has(p.id)) { samples.hidden = false; loadSamples(); } // dopo un aggiornamento della lista, le immagini già aperte restano aperte
+    /** Tutte le immagini del soggetto in una finestra sopra la pagina (non più dentro la scheda). */
+    const openSamplesDialog = () => {
+      const dlg = el('dialog', { class: 'lightbox samples-dlg' },
+        el('h3', {}, p.name || `${t('people.unknown')} #${p.id}`),
+        samples,
+        el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => dlg.close() }, t('btn.close'))));
+      dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', () => dlg.remove());
+      document.body.append(dlg);
+      dlg.showModal();
+      loadSamples();
+    };
     return el('div', { class: `person ${knownClass(p)}` },
       p.crop ? el('img', { src: `/media/${p.crop}`, alt: '', onclick: () => showImage(p.crop) }) : noThumb(p),
       el('div', { class: 'pinfo' }, name, similar, auto,
@@ -824,13 +894,13 @@ async function loadPeople(kind = 'people') {
         el('div', { class: 'row' },
           el('button', { type: 'button', onclick: async () => { await api('PUT', `/api/persons/${p.id}`, { name: name.value }); loadPeople(kind); } }, t('people.rename')),
           el('button', { type: 'button', onclick: () => { personFilter = p.id; switchTab('events'); runSearch(); } }, t('ev.tabEvents')),
-          el('button', { type: 'button', onclick: () => { samples.hidden = !samples.hidden; if (samples.hidden) openSamples.delete(p.id); else { openSamples.add(p.id); loadSamples(); } } }, t('people.samples', { n: p.faces })),
+          el('button', { type: 'button', onclick: openSamplesDialog }, t('people.samples', { n: p.faces })),
+          p.name && unknown.length ? el('button', { type: 'button', onclick: () => identifyAmongUnknown(p, byId, thrOf, mergeInto) }, t('people.ident')) : null,
           merge,
           el('button', {
             type: 'button', class: 'danger',
             onclick: async () => { if (confirm(t('people.deleteConfirm'))) { await api('DELETE', `/api/persons/${p.id}`); loadPeople(kind); } },
-          }, '✕')),
-        samples));
+          }, '✕'))));
   };
   // Persone, animali e veicoli sono tre schede separate, ciascuna divisa in due: chi ha già un nome e chi è
   // ancora da identificare (con un suggerimento da confermare va in cima). Le due parti stanno una sotto l'altra
@@ -959,83 +1029,8 @@ async function loadPeople(kind = 'people') {
   const tools = el('div', { class: 'people-tools' },
     isPhone() ? null : el('button', { type: 'button', class: 'mini', onclick: () => { pref.set('peopleSplit', split ? '0' : '1'); loadPeople(kind); } }, t(split ? 'people.stack' : 'people.split')),
     named.length && unknown.length ? el('span', { class: 'note' }, t('people.dragHint'), ' ', t('people.focusHint')) : null);
-  // «Raggruppa simili»: il server calcola in background e mostra l'avanzamento; i gruppi compaiono a lavoro finito. Le risposte
-  // aggiornano solo questo pannello (senza ricaricare la pagina); l'elenco sotto si rinfresca quando si chiude il pannello.
-  const groupPanel = el('div', { class: 'group-panel', hidden: true });
-  const paintGroups = () => {
-    const st = groupState?.kind === kind ? groupState : null;
-    groupPanel.hidden = !st;
-    if (!st) return;
-    st.repaint = paintGroups;
-    const close = el('button', { type: 'button', class: 'mini', onclick: () => { const stale = st.stale; groupState = null; if (stale) loadPeople(kind); else paintGroups(); } }, t('people.groupClose'));
-    if (st.running) {
-      groupPanel.replaceChildren(el('div', { class: 'ghead' },
-        el('b', {}, st.phase === 'cluster' ? t('people.groupCluster') : t('people.groupCompare', { n: st.done || 0, total: st.total || '…' })),
-        el('progress', { max: st.total || 1, value: st.done || 0 }), close));
-      return;
-    }
-    if (st.error) { groupPanel.replaceChildren(el('div', { class: 'ghead' }, el('b', { class: 'err' }, st.error), close)); return; }
-    const data = st.data || { groups: [], learned: { same: 0, apart: 0 }, threshold: 0, base: 1 };
-    const gone = st.gone;
-    const alive = data.groups.map((g) => ({ ...g, members: g.members.filter((m) => !gone.has(m.id)) })).filter((g) => g.members.length >= 2);
-    const answered = (msg, ids) => { for (const id of ids) gone.add(id); st.stale = true; refreshBadges(); if (msg) toast(msg); paintGroups(); };
-    const gcard = (g) => {
-      const ids = g.members.map((m) => m.id);
-      const nm = el('input', { type: 'text', maxLength: 60, placeholder: t('people.groupNamePh') });
-      const card = el('div', { class: 'gcard' });
-      const act = async (fn) => { // un clic alla volta per gruppo
-        if (card.classList.contains('busy')) return;
-        card.classList.add('busy');
-        try { await fn(); } catch (err) { toast(errorText(err), { kind: 'err' }); card.classList.remove('busy'); }
-      };
-      card.append(
-        el('div', { class: 'gthumbs' }, ...g.members.map((m) => el('div', { class: 'gm' },
-          m.crop ? el('img', { src: `/media/${m.crop}`, alt: '', onclick: () => showImage(m.crop) }) : el('div', { class: 'noimg' }, '·'),
-          el('button', { type: 'button', class: 'mini danger', title: t('people.groupNotOne'), onclick: () => act(async () => {
-            await api('POST', '/api/persons/groups/reject', { kind, ids, id: m.id });
-            answered(t('people.groupNoted'), [m.id]);
-          }) }, '✕')))),
-        el('div', { class: 'grow' },
-          g.into && el('button', { type: 'button', class: 'primary', onclick: () => act(async () => {
-            const r = await api('POST', '/api/persons/groups/accept', { kind, ids, into: g.into.id });
-            answered(t('people.groupDone', { n: r.merged }), ids);
-          }) }, t('people.groupInto', { name: g.into.name, n: Math.min(99, Math.round((g.into.sim / (data.base || 1)) * 100)) })),
-          nm,
-          el('button', { type: 'button', class: g.into ? '' : 'primary', onclick: () => act(async () => {
-            const r = await api('POST', '/api/persons/groups/accept', { kind, ids, name: nm.value });
-            answered(t('people.groupDone', { n: r.merged + 1 }), ids);
-          }) }, t('people.groupJoin', { n: ids.length })),
-          el('button', { type: 'button', onclick: () => act(async () => {
-            await api('POST', '/api/persons/groups/reject', { kind, ids, all: true });
-            answered(t('people.groupNoted'), ids);
-          }) }, t('people.groupNotAll'))));
-      return card;
-    };
-    groupPanel.replaceChildren(
-      el('div', { class: 'ghead' },
-        el('b', {}, alive.length ? t('people.groupTitle', { n: alive.length }) : t('people.groupNone')),
-        el('span', { class: 'note' }, t('people.groupLearned', { ...data.learned, thr: Math.round((data.threshold || 0) * 100) })),
-        data.truncated ? el('span', { class: 'note' }, t('people.groupTruncated')) : null, close),
-      ...alive.map(gcard));
-  };
-  const groupBtn = unknown.length > 1 ? el('button', {
-    type: 'button', class: 'mini',
-    onclick: async () => {
-      groupBtn.disabled = true;
-      try {
-        await api('POST', '/api/persons/groups/start', { kind });
-        groupState = { kind, running: true, phase: 'compare', done: 0, total: 0, gone: new Set(), repaint: paintGroups };
-        paintGroups();
-        pollGroups(groupState);
-      } catch (err) { toast(errorText(err), { kind: 'err' }); } finally { groupBtn.disabled = false; }
-    },
-  }, t('people.group')) : null;
-  if (groupBtn) tools.append(groupBtn);
-  paintGroups();
-  if (groupState?.kind === kind && groupState.running) pollGroups(groupState); // tornati alla scheda mentre il calcolo prosegue
   box.append(
     tools,
-    groupPanel,
     pickBar,
     el('div', { class: 'people-cols' },
       el('div', { class: 'people-sec sec-named' }, head('people.secNamed', named.length),
@@ -1175,22 +1170,6 @@ async function loadPeople(kind = 'people') {
   api('GET', '/api/recognition/progress').then((pr) => { if (pr.pending > 0) { barBox.hidden = false; watch(); } }).catch(() => {});
 }
 let dragIds = null; // soggetti in trascinamento
-let groupState = null; // «Raggruppa simili»: { kind, running, phase, done, total, data, gone (soggetti già trattati), stale, repaint }
-/** Chiede ogni secondo l'avanzamento del calcolo dei gruppi e ridisegna il pannello. */
-async function pollGroups(st) {
-  if (st.polling) return;
-  st.polling = true;
-  try {
-    for (;;) {
-      const s = await api('GET', `/api/persons/groups?kind=${st.kind}`);
-      Object.assign(st, { running: s.running, phase: s.phase, done: s.done, total: s.total, error: s.error ? errorText(new Error(s.error)) : null, data: s.result });
-      st.repaint?.();
-      if (!s.running) break;
-      await new Promise((r) => setTimeout(r, 1000));
-      if (groupState !== st) break;
-    }
-  } catch (err) { st.running = false; st.error = errorText(err); st.repaint?.(); } finally { st.polling = false; }
-}
 let reprocessTimer = null;
 let focusId = null; // registrato scelto: in cima ai "da identificare" i più somiglianti
 let focusSim = new Map(); // id da identificare -> somiglianza (0-1) rispetto al registrato scelto

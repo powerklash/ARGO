@@ -4,24 +4,27 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## 2026.12.8 — 2026-12-21
 
+### Fixed
+- Event clips were skipped when two recordings were already running (the limit was 2 for all cameras), so events from busy cameras such as the two cabled entrance cameras had an image but no video. Up to 6 clips can now be recorded at the same time, a clip that fails to start is retried once, and a skipped or failed clip is written to the log.
+- Archive: events whose clip file is already gone no longer block newer events from being archived (the pass now scans the backlog in batches and only real move attempts count against its budget).
+- Events: the "Include videos imported from USB" label now comes before its checkbox on one line, and the checkbox is no longer visible all the time.
+
 ### Changed
+- People, Animals and Vehicles: the Images button of a subject now opens all its images in a pop-up window instead of unfolding them inside the card (remove and move still work from the pop-up).
 - Extract 24-hour video moved from Settings to the Timeline (administrator): it uses the day and camera chosen there. The extracted video is now temporary: it stays downloadable for 24 hours, or until another one is requested (the previous file is deleted at once), then it is removed from `data/exports`.
 
 ### Added
 - New interface design: side rail (bottom tab bar on a phone in portrait) with Live, Recordings, Timeline, Settings and Fullscreen; a status bar with cameras online, main disk free space and ArgoNAS free space (disk figures for administrators only); tile states written out with an icon (live, alert, offline, asleep, stopped, private, connecting), never colour alone; visible keyboard focus, 44 px touch targets and reduced-motion support. Presentation only.
 - Settings: a search box at the top filters sections and options by word (all words must match, case and accents ignored).
-- People, Pets and Vehicles → "Group similar": proposes groups of still-unnamed subjects to merge (optionally naming the group), merge into a similar named subject, take one member out ("not the same", never proposed together again) or reject the group. Confirmed and rejected groups slowly move the grouping threshold. Nothing changes until you click.
-- Cameras: per-camera "Steady-noise filter for audio" (off / light / strong) that cleans hiss and white noise from the audio of newly recorded event clips (`lib/audio-filter.js`); already recorded clips and live view are not changed.
+- Cameras: per-camera "Steady-noise filter for audio" (off / light / strong) that cleans hiss and white noise from the audio of newly recorded event clips (`lib/audio-filter.js`); already recorded clips are not changed. The same filter also cleans the live audio of that camera (go2rtc, a few tens of ms of delay, applied as soon as the camera is saved).
 - Video import: the duplicates report now shows the date of the event already stored; Argo's own archive folders are skipped; the folder to import can be chosen from this computer; clips imported from disk older than the archive threshold are archived right after analysis.
 - Archive: images and previews of old events are now moved to the archive together with the clip and are still shown in Events and the Timeline (read back from the archive); the backlog already archived is completed too. Deleting or expiring an event also removes its archived files.
+- People / Pets / Vehicles: a registered subject now has an "Identify among unknowns" button. It opens a pop-up with the unnamed subjects that look like it (same kind, most similar first, with the similarity), to tick and import under that subject.
+- Event player: a strip under the video marks in red where something moves (from the tracked figures, so only events with boxes have it); click a mark to jump there.
 - Audio transcription of events (`lib/transcribe.js`, off by default because it stores what people say near the cameras): when an event's video is ready, the speech in it is transcribed on this computer with Whisper (ONNX, run by onnxruntime-web in a low-priority child process; no audio or text ever leaves the machine) and shown to the administrator in the event details, with a button to transcribe again. Settings → Audio transcription has a checkbox to turn it on for every new event (the administrator can always transcribe a single event from its details), the spoken language (Italian by default; English, French, German, Spanish, Portuguese, Dutch, or detected automatically) and the model (`base`, ~77 MB, or the more accurate and slower `small`, ~250 MB). Silence and noise are skipped (no invented sentences), at most 5 minutes of audio per event are transcribed, and the text is stored in a new `transcript` column of the events table. The models are not installed by default: `node tools/get-models.mjs --transcribe[=small]` downloads them (SHA-256 checked) and `deploy/install.sh --with-models` now includes the base one. API (administrator): `GET /api/transcription/status`, `POST /api/events/:id/transcribe`.
 - Timeline: right-click a video to open it in Events or (administrator, with confirmation) delete it.
 - Timeline: videos that overlap in time are now all shown together (one tile each, also from the same camera); an eye icon on every row of the track list hides or shows that row's videos; a "Hide vehicles" option hides every video with a vehicle.
 - Timeline: whole-day picker (date field plus previous/next day buttons) that shows a full day from midnight to midnight.
-
-### Fixed
-- Archive: events whose clip file is already gone no longer block newer events from being archived (the pass now scans the backlog in batches and only real move attempts count against its budget).
-- Events: the "Include videos imported from USB" label now comes before its checkbox on one line, and the checkbox is no longer visible all the time.
 
 ## 2026.12.7 — 2026-12-19
 

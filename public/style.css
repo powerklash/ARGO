@@ -457,13 +457,12 @@ dialog .bell-controls label.check { margin: 0; }
 .hzcam b { flex: 1 1 120px; }
 
 /* Correzione delle assegnazioni: immagini imparate di un soggetto e selettore "chi è" nell'evento */
-.person .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 4px; }
-.person .samples[hidden] { display: none; } /* display:grid annullerebbe l'attributo hidden: il pulsante Immagini non richiudeva */
-.person .samples .sample { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #232a35; border-radius: 6px; }
-.person .samples .sample img, .person .samples .sample .noimg { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
-.person .samples .sample .note { font-size: 11px; }
+.samples-dlg .samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 4px; }
+.samples-dlg .samples .sample { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #232a35; border-radius: 6px; }
+.samples-dlg .samples .sample img, .samples-dlg .samples .sample .noimg { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; object-fit: cover; }
+.samples-dlg .samples .sample .note { font-size: 11px; }
 button.mini, select.mini { font-size: 12px; padding: 3px 8px; margin: 0; width: auto; }
-.person .samples select.mini { width: 100%; }
+.samples-dlg .samples select.mini { width: 100%; }
 .tags .mini { margin-left: 4px; }.subj-edit { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 6px 0; }
 .subj-edit .subj-row { display: inline-flex; gap: 3px; align-items: center; }
 .subj-edit .badge { font-size: 12px; padding: 2px 9px; }
@@ -545,6 +544,9 @@ svg.mdi { display: block; flex: none; }
 dialog.lightbox { max-width: 96vw; max-height: 96vh; padding: 10px; background: #12161d; color: inherit; border: 1px solid var(--border); border-radius: 10px; }
 dialog.lightbox::backdrop { background: #000c; }
 dialog.lightbox img { display: block; max-width: 92vw; max-height: 86vh; margin: 0 auto; object-fit: contain; }
+dialog.samples-dlg { width: min(960px, 96vw); overflow: auto; }
+dialog.samples-dlg h3 { margin: 0 0 8px; }
+dialog.samples-dlg .samples { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 dialog.lightbox img.crop { width: min(720px, 92vw); }
 dialog.lightbox .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 
@@ -716,6 +718,12 @@ input[type=file][hidden] { display: none; }
 .person.reg { cursor: pointer; }
 .person.reg.focus { outline: 2px solid #4caf50; }
 .person.simto { outline: 1px solid #7a6a30; }
+/* Identifica tra sconosciuti (popup) */
+.ident .ident-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; max-height: 55vh; overflow: auto; margin: 8px 0; }
+.ident .ident-item { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.ident .ident-item img, .ident .ident-item .noimg { width: 80px; height: 80px; object-fit: cover; border-radius: 6px; }
+.ident .ident-item input { width: auto; margin: 0; }
+.ident .ident-foot { justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .person .simbadge { grid-column: 1 / -1; font-size: 12px; color: #e8d38a; }
 .person .auto-rec { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted, #aab); }
 .person .auto-rec input { width: auto; margin: 0; }
@@ -732,18 +740,6 @@ dialog label.ev-emptyopt { display: flex; justify-content: flex-start; align-ite
 .update-btn { background: #2f81f7; color: #fff; border-color: #1f6feb; font-weight: 600; }
 .upd-notes { max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0 0 10px; padding: 8px 10px; background: #0003; border: 1px solid var(--border); border-radius: 8px; font: 12px/1.45 inherit; }
 .upd-foot { justify-content: flex-end; margin-top: 12px; }
-/* Raggruppa simili (Persone, Animali, Veicoli) */
-.group-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: #26303f; border: 1px solid var(--accent); border-radius: 8px; max-height: 60vh; overflow-y: auto; }
-.group-panel[hidden] { display: none; }
-.group-panel .ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.group-panel .gcard { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px; background: #1d2431; border-radius: 6px; }
-.group-panel .gthumbs { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 240px; }
-.group-panel .gm { position: relative; }
-.group-panel .gm img, .group-panel .gm .noimg { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
-.group-panel .gm button { position: absolute; top: 2px; right: 2px; padding: 0 5px; }
-.group-panel .grow { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; }
-.group-panel progress { flex: 1 1 160px; min-width: 120px; }
-.group-panel .gcard.busy { opacity: .5; pointer-events: none; }
 .tl-export progress { width: 160px; }
 .tl-day { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .tl-day input { width: 9.5em; flex: 0 0 auto; }
@@ -912,8 +908,13 @@ dialog .tl-bar input[type="range"] { width: 140px; min-height: 0; padding: 0; ma
 .tile .bar { flex-wrap: wrap; row-gap: 4px; }
 .tile .name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .tools { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-=======
 /* Ricerca nelle impostazioni */
 .set-search-bar { position: sticky; top: 0; z-index: 2; background: var(--panel, var(--bg, #fff)); padding: 0 0 8px; }
 .set-search-bar .set-search { width: 100%; box-sizing: border-box; }
 .set-hide { display: none !important; }
+
+/* Barra dei movimenti sotto il lettore dell'evento */
+.ev-detail .media.has-mv { grid-template-rows: minmax(0, 1fr) auto; }
+.mvbar { position: relative; height: 10px; margin-top: 4px; background: #232a35; border-radius: 5px; overflow: hidden; }
+.mvbar .mv { position: absolute; top: 0; bottom: 0; min-width: 3px; padding: 0; margin: 0; border: 0; border-radius: 3px; background: #ff4a4a; cursor: pointer; }
+.mvbar .mv:hover { background: #ff8a8a; }
