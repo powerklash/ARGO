@@ -880,3 +880,7 @@ dialog .tl-bar input[type="range"] { width: 140px; min-height: 0; padding: 0; ma
 .tl-bar > .tl-info { flex: 1 1 200px; }
 .tl-eye, .tl-lrow button { min-height: 0; }
 #ev-chips:empty, #ev-bulk:empty, .chips:empty { display: none; min-height: 0; margin: 0; }
+/* l'anello del focus non viene tagliato dai contenitori che scorrono (ricerca nelle impostazioni, elenchi nelle finestre) */
+.dlg-body { padding: 4px 6px 0 4px; }
+.set-search-bar { padding: 4px 4px 10px; margin: 0 -4px; }
+.set-search-bar .set-search:focus-visible, dialog .dlg-body input:focus-visible, dialog .dlg-body select:focus-visible { outline-offset: -2px; }
