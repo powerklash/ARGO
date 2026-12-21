@@ -11,6 +11,7 @@ Nothing below is bundled in the repository (it is downloaded at install time or 
 | OpenCV Zoo – YuNet | face detection | MIT |
 | OpenCV Zoo – SFace | face recognition | Apache-2.0 |
 | OpenCV Zoo – MobileNetV2 | pet and vehicle appearance | Apache-2.0 |
+| [Whisper](https://github.com/openai/whisper) (ONNX conversion by [onnx-community](https://huggingface.co/onnx-community)) | audio transcription of events (downloaded with `tools/get-models.mjs --transcribe`) | MIT |
 | [eufy-security-client](https://github.com/bropat/eufy-security-client) | one-time Eufy login tool only (`tools/eufy-login`) | MIT |
 | Node.js, Samba client (`smbclient`) | runtime / network archive | MIT / GPL |
 

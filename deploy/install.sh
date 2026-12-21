@@ -8,7 +8,7 @@
 #                                                    aggiornamento: app, Node.js (ultima versione della stessa linea),
 #                                                    pacchetti di sistema, servizio systemd. I dati e /etc/cam-app.env
 #                                                    restano; HTTPS e strumento Eufy come nell'installazione esistente.
-#   opzioni:  --with-models        scarica i modelli del riconoscimento volti/mezzi (~75 MB)
+#   opzioni:  --with-models        scarica i modelli del riconoscimento volti/mezzi e della trascrizione audio (~150 MB)
 #             --with-eufy-login    installa lo strumento di accesso Eufy (tools/eufy-login)
 #             --no-tls             non crea il certificato HTTPS autofirmato (es. dietro un reverse proxy)
 #             --renew-ca           crea una nuova autorità locale (con i vincoli sui nomi): va REINSTALLATA su tutti i
@@ -191,8 +191,8 @@ if [ "$ENV_ONLY" -eq 0 ]; then
   # Dati di installazioni precedenti: solo il proprietario li legge (database, credenziali delle telecamere).
   find "$DATA_DIR" -maxdepth 1 -type f -exec chmod 600 {} + 2>/dev/null || true
   if [ "$WITH_MODELS" -eq 1 ]; then
-    log "Scarico i modelli di riconoscimento (~75 MB, SHA-256 verificato)"
-    runuser -u "$SVC_USER" -- env DATA_DIR="$DATA_DIR" node "$APP_DIR/tools/get-models.mjs"
+    log "Scarico i modelli di riconoscimento e di trascrizione audio (~150 MB, SHA-256 verificato)"
+    runuser -u "$SVC_USER" -- env DATA_DIR="$DATA_DIR" node "$APP_DIR/tools/get-models.mjs" --transcribe
   fi
 fi
 

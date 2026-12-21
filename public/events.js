@@ -16,7 +16,13 @@ function connect() {
   es.addEventListener('status', (e) => document.dispatchEvent(new CustomEvent('camstatus', { detail: JSON.parse(e.data) })));
   es.addEventListener('privacy', (e) => document.dispatchEvent(new CustomEvent('campriv', { detail: JSON.parse(e.data) })));
   es.addEventListener('event', (e) => { const ev = JSON.parse(e.data); onStored(ev); popupEvent(ev); refreshBadges(); nudgeJournal(); });
-  es.addEventListener('event-update', () => { onStored(null); refreshBadges(); nudgeJournal(); });
+  es.addEventListener('event-update', (m) => {
+    try { // la trascrizione arriva a lavoro finito: si aggiorna il riquadro aperto
+      const d = JSON.parse(m.data);
+      if (d.transcript && detailEvent && d.id === detailEvent.id && selectedId === d.id) { detailEvent.transcript = d.transcript; showDetail(detailEvent); }
+    } catch { /* messaggio non leggibile: si ignora */ }
+    onStored(null); refreshBadges(); nudgeJournal();
+  });
   // Allarmi di sistema: aprono, cambiano o si chiudono (il Registro li rilegge dal server).
   es.addEventListener('alert', nudgeJournal);
   es.addEventListener('alert-update', nudgeJournal);
@@ -519,12 +525,30 @@ function renderBulk() {
 }
 
 let selectedId = null;
+let detailEvent = null;
 const isPhone = () => matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)').matches;
 
 /** Lettore a destra (su telefono: schermata sopra la lista) con l'evento scelto nella lista a sinistra. */
+/** Testo parlato nel filmato (solo amministratore): si vede se c'è, e si può rifare. */
+function transcriptBlock(e) {
+  const tr = e.transcript;
+  return el('div', { class: 'transcript' },
+    el('h4', {}, `💬 ${t('ev.transcript')}${tr?.lang ? ` · ${tr.lang}` : ''}`),
+    tr ? el('p', { class: tr.text ? '' : 'note' }, tr.text || t('ev.noSpeech')) : null,
+    el('button', {
+      type: 'button', class: 'mini',
+      onclick: async (ev) => {
+        ev.target.disabled = true;
+        try { const r = await api('POST', `/api/events/${e.id}/transcribe`); if (r.queued) toast(t('ev.transcribeQueued')); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+        ev.target.disabled = false;
+      },
+    }, `↻ ${t(tr ? 'ev.retranscribe' : 'ev.transcribe')}`));
+}
+
 function showDetail(e) {
   const box = $('#ev-detail');
   selectedId = e.id;
+  detailEvent = e;
   for (const c of $$('.ev-card', $('#ev-results'))) c.classList.toggle('sel', Number(c.dataset.id) === e.id);
   box.classList.add('open');
   // Si guarda l'anteprima leggera (se già pronta); il filmato originale, alla massima qualità, si scarica.
@@ -560,6 +584,7 @@ function showDetail(e) {
         },
       }, `🔍 ${t('ev.analyzeVideo')}`) : null,
       e.meta?.videoAnalysis ? badge(t('ev.videoAnalysed', { n: e.meta.videoAnalysis.frames }), 'analysed') : null) : null,
+    isAdmin() && e.clip ? transcriptBlock(e) : null,
     isAdmin() && e.meta?.source === 'usb-import' ? el('div', { class: 'row' }, cameraPicker(() => [e.id], (r) => {
       e.camId = r.camId; e.camName = r.camName;
       for (const x of results) if (x.id === e.id) { x.camId = r.camId; x.camName = r.camName; }

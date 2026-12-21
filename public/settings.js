@@ -12,6 +12,7 @@ import { applySearch } from './settings-search.js';
 
 const FLASH_KINDS = ['person', 'vehicle', 'pet', 'face', 'package', 'motion'];
 let app = null;
+const TR_LANGS = [['auto', ''], ['it', 'Italiano'], ['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'], ['pt', 'Português'], ['nl', 'Nederlands']];
 
 const row = (labelText, input) => el('label', { class: 'srow' }, el('span', {}, labelText), input);
 const check = (labelText, checked) => {
@@ -781,6 +782,18 @@ async function build() {
     models.textContent = t('set.recModels', { state: r.ready ? t('set.recReady') : t('set.recMissing') });
     petNote.textContent = t('set.recPetsHint') + ' ' + (r.pets ? t('set.recPetsReady') : t('set.recPetsMissing'));
   }).catch(() => { models.textContent = t('set.recModels', { state: t('set.recMissing') }); });
+  // Trascrizione dell'audio degli eventi (in locale)
+  const tr = { enabled: check(t('set.trEnabled'), s.transcription?.enabled === true) };
+  const trLang = el('select', {}, ...TR_LANGS.map(([code, name]) => el('option', { value: code }, code === 'auto' ? t('set.trAuto') : name)));
+  trLang.value = s.transcription?.language || 'it';
+  const trModel = el('select', {}, el('option', { value: 'base' }, t('set.trModelBase')), el('option', { value: 'small' }, t('set.trModelSmall')));
+  trModel.value = s.transcription?.model || 'base';
+  const trState = el('p', { class: 'note' });
+  const showTr = (st) => { trState.textContent = t('set.trStatus', { state: st?.models?.[trModel.value] ? t('set.trReady') : t('set.trMissing') }); };
+  let trInfo = null;
+  api('GET', '/api/transcription/status').then((r) => { trInfo = r; showTr(r); }).catch(() => showTr(null));
+  trModel.addEventListener('change', () => showTr(trInfo));
+  body.append(section(t('set.transcription'), tr.enabled.node, row(t('set.trLanguage'), trLang), row(t('set.trModel'), trModel), trState, el('p', { class: 'note' }, t('set.trPrivacy'))));
   body.append(section(t('set.recognition'), rec.faces.node, rec.vehicles.node, row(t('set.recThreshold'), thr), rec.pets.node, row(t('set.recPetThreshold'), petThr), rec.vehicleIds.node, row(t('set.recVehicleThreshold'), vehThr), rec.suggest.node, rec.boxes.node, el('p', { class: 'note' }, t('set.strictHint')), row(t('set.strictFace'), strictness.face.node), row(t('set.strictPet'), strictness.pet.node), row(t('set.strictVehicle'), strictness.vehicle.node), petNote, models, el('p', { class: 'note' }, t('set.recPrivacy'))));
 
   // Allerta incendio e allagamento (controllo sul video, per telecamera)
@@ -826,6 +839,7 @@ async function build() {
         faces: rec.faces.input.checked, vehicles: rec.vehicles.input.checked, pets: rec.pets.input.checked, faceThreshold: Number(thr.value), petThreshold: Number(petThr.value),
         vehicleIds: rec.vehicleIds.input.checked, vehicleThreshold: Number(vehThr.value), faceStrict: Number(strictness.face.input.value), petStrict: Number(strictness.pet.input.value), vehicleStrict: Number(strictness.vehicle.input.value), suggest: rec.suggest.input.checked, boxes: rec.boxes.input.checked,
       },
+      transcription: { enabled: tr.enabled.input.checked, language: trLang.value, model: trModel.value },
       hazard: {
         sensitivity: Number(hzSens.value),
         cams: Object.fromEntries(hzRows.filter((r) => r.fire.input.checked || r.flood.input.checked).map((r) => [r.id, { fire: r.fire.input.checked, flood: r.flood.input.checked }])),

@@ -21,19 +21,48 @@ const MODELS = [
   { file: 'image_classification_mobilenetv2_2022apr.onnx', dir: 'image_classification_mobilenet', size: 13964571, sha256: 'c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5' },
 ];
 
+// Trascrizione dell'audio degli eventi (Whisper in formato ONNX, quantizzato a 8 bit; licenza MIT):
+//   node tools/get-models.mjs --transcribe          modello "base" (~77 MB)
+//   node tools/get-models.mjs --transcribe=small    modello "small" (~250 MB, più preciso e più lento)
+// Fonte: huggingface.co/onnx-community (conversione ONNX dei modelli di OpenAI).
+const HF = 'https://huggingface.co/onnx-community';
+const WHISPER = {
+  base: [
+    { file: 'encoder_model_int8.onnx', path: 'onnx/encoder_model_int8.onnx', size: 23201297, sha256: 'ca6177401f86a2c6b4dc5f7fc02fbca680678906bd0c22f6d89f0b80f124253f' },
+    { file: 'decoder_model_merged_int8.onnx', path: 'onnx/decoder_model_merged_int8.onnx', size: 53693315, sha256: 'fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b' },
+    { file: 'vocab.json', path: 'vocab.json', size: 1036584, sha256: '50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a' },
+  ],
+  small: [
+    { file: 'encoder_model_int8.onnx', path: 'onnx/encoder_model_int8.onnx', size: 92326127, sha256: '2601c9eb2d345c5916d4576d36f663a7c96589740fb2273828c48c3fc2c7db75' },
+    { file: 'decoder_model_merged_int8.onnx', path: 'onnx/decoder_model_merged_int8.onnx', size: 156750845, sha256: 'ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9' },
+    { file: 'vocab.json', path: 'vocab.json', size: 1036584, sha256: '50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a' },
+  ],
+};
+const asked = process.argv.slice(2).find((a) => a === '--transcribe' || a.startsWith('--transcribe='));
+const whisperName = asked ? (asked.split('=')[1] || 'base') : null;
+if (whisperName && !WHISPER[whisperName]) { console.error(`modello sconosciuto: ${whisperName} (base o small)`); process.exit(2); }
+
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 fs.mkdirSync(DIR, { recursive: true });
 
+// Solo i modelli di trascrizione se richiesti con --transcribe (senza altri argomenti scarica anche quelli di riconoscimento).
+const jobs = whisperName
+  ? WHISPER[whisperName].map((m) => ({ ...m, dir: path.join(DIR, `whisper-${whisperName}`), url: `${HF}/whisper-${whisperName}/resolve/main/${m.path}` }))
+  : [];
+if (!process.argv.slice(2).includes('--only-transcribe')) jobs.unshift(...MODELS.map((m) => ({ ...m, dir: DIR, url: `${BASE}/${m.dir}/${m.file}` })));
+
 let failed = false;
-for (const m of MODELS) {
-  const target = path.join(DIR, m.file);
+for (const m of jobs) {
+  fs.mkdirSync(m.dir, { recursive: true });
+  const target = path.join(m.dir, m.file);
   if (fs.existsSync(target) && sha(fs.readFileSync(target)) === m.sha256) {
     console.log(`già presente e verificato: ${m.file}`);
     continue;
   }
-  const url = `${BASE}/${m.dir}/${m.file}`;
+  const url = m.url;
   console.log(`scarico ${m.file} (${(m.size / 1e6).toFixed(1)} MB)…`);
-  const res = await fetch(url);
+  let res;
+  try { res = await fetch(url); } catch (err) { console.error(`  download non riuscito da ${url}: ${err.cause?.code || err.message}`); failed = true; continue; }
   if (!res.ok) { console.error(`  errore HTTP ${res.status} da ${url}`); failed = true; continue; }
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length !== m.size || sha(buf) !== m.sha256) {

@@ -13,6 +13,7 @@ Visualizzatore **multi-telecamera locale** per PC e telefono. Reolink, Eufy (P2P
 - **Marche**: Reolink (dirette o con Home Hub, anche a batteria), Eufy in P2P locale (senza RTSP; le batterie si possono svegliare a richiesta dove il modello lo consente), ONVIF, RTSP/HTTP generico.
 - **Eventi** (movimento, persona, veicolo, animale, pacco, campanello, incendio, allagamento) con immagine, filmato e anteprima H.264 leggera per la riproduzione; l'originale resta alla massima qualità per il download.
 - **Ricerca intelligente** in linguaggio naturale («auto bianche passate martedì sera»).
+- **Trascrizione audio** (niente cloud): il parlato nel video di ogni evento viene trascritto su questo computer con Whisper, nella lingua scelta in Impostazioni (italiano di default) o riconosciuta in automatico; spenta di default: si accende in Impostazioni per tutti gli eventi, oppure si trascrive un singolo evento dai suoi dettagli.
 - **Riconoscimento locale** (niente cloud): volti, singoli animali e singoli veicoli hanno una scheda dove dare un nome; un soggetto nuovo che somiglia a uno noto viene **suggerito** per l'unione. Un video può mostrare più persone, animali o veicoli insieme: ognuno viene riconosciuto e mostrato nell'evento, e l'amministratore può cambiare, togliere o aggiungere soggetti (e spostare o togliere le immagini imparate) quando un abbinamento è sbagliato.
 - **Riquadro rosso** in sovraimpressione che segue la figura nei filmati (non inciso nel video, si può togliere).
 - **Allerta incendio e allagamento** (controlli euristici sul video, per telecamera, con sirena e banner). Sono approssimativi: **non sostituiscono** un rivelatore di fumo o di allagamento.
@@ -71,6 +72,7 @@ Servono Node.js 22+, ffmpeg nel `PATH` e il programma [go2rtc](https://github.co
 ```bash
 npm install
 node tools/get-models.mjs   # facoltativo: modelli di riconoscimento (~100 MB)
+node tools/get-models.mjs --transcribe   # facoltativo: modello per trascrivere l'audio degli eventi (~80 MB)
 node server.js              # http://localhost:8780
 ```
 
