@@ -4,6 +4,9 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Fixed
+- Event clips were skipped when two recordings were already running (the limit was 2 for all cameras), so events from busy cameras such as the two cabled entrance cameras had an image but no video. Up to 6 clips can now be recorded at the same time, a clip that fails to start is retried once, and a skipped or failed clip is written to the log.
+
 ### Changed
 - People, Animals and Vehicles: the Images button of a subject now opens all its images in a pop-up window instead of unfolding them inside the card (remove and move still work from the pop-up).
 - Extract 24-hour video moved from Settings to the Timeline (administrator): it uses the day and camera chosen there. The extracted video is now temporary: it stays downloadable for 24 hours, or until another one is requested (the previous file is deleted at once), then it is removed from `data/exports`.
