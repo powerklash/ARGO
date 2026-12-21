@@ -13,6 +13,7 @@ A **local-first multi-camera viewer** for PC and phone. Watch Reolink, Eufy (loc
 - **Brands**: Reolink (direct or through a Home Hub, including battery cameras), Eufy over local P2P (no RTSP needed, battery cameras can be woken on request where the model allows it), ONVIF, generic RTSP/HTTP.
 - **Events** (motion, person, vehicle, pet, package, doorbell, fire, flood) with snapshot, clip and a lightweight H.264 preview for playback; the original clip stays at full quality for download.
 - **Smart search** in natural language ("white cars last Tuesday evening").
+- **Audio transcription** (no cloud): the speech in each event's video is transcribed on this computer with Whisper, in the language chosen in Settings (Italian by default) or detected automatically; it can be switched off with one checkbox.
 - **Local recognition** (no cloud): faces, individual pets and individual vehicles get their own tab where you name them; new subjects that look like a known one are *suggested* for merging. A video can show several people, pets or vehicles at once: each is recognised and shown on the event, and the admin can change, remove or add subjects (and move or remove the learned images) when a match is wrong.
 - **Red overlay box** that follows the subject in event clips (drawn on top of the video, can be switched off).
 - **Fire / flood alerts** (heuristic checks on camera video, per camera, with siren and banner). They are approximate and **do not replace** a smoke or flood detector.
@@ -71,6 +72,7 @@ Requirements: Node.js 22+, ffmpeg in `PATH`, and the [go2rtc](https://github.com
 ```bash
 npm install
 node tools/get-models.mjs   # optional: recognition models (~100 MB)
+node tools/get-models.mjs --transcribe   # optional: speech-to-text model for event audio (~80 MB)
 node server.js              # http://localhost:8780
 ```
 
