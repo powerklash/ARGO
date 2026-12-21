@@ -5,6 +5,7 @@ import { state, $, $$, api, el, toast, camById, pref, errorText, isAdmin } from 
 import './player.js';
 import { streamName } from './stream-name.js';
 import { svgIcon, subjectIconName } from './icons.js';
+import { motionSegments } from './motion-segments.js';
 
 let app = null;
 
@@ -242,7 +243,6 @@ let emptyMode = false; // elenco dei video dove non è stato riconosciuto nulla
 let emptyImported = false; // ...compresi i video importati da USB
 let tags = []; // tag di filtro scelti: { g: 'kind'|'vtype'|'color'|'subject', v, label }
 let focusCam = null;
-const openSamples = new Set(); // soggetti con l'elenco delle immagini aperto
 let live = null; // aggiornamento della lista all'arrivo di un nuovo evento
 
 export function chipText(c) {
@@ -612,12 +612,34 @@ function showDetail(e) {
   if (video && e.tracks) attachTracks(video, media, e.tracks, boxBtn);
 }
 
+// ---------- barra dei movimenti: sotto il lettore, un segno rosso dove qualcosa si muove (clic = salta lì) ----------
+function addMotionBar(video, wrap, data) {
+  const host = wrap.parentElement;
+  if (!host) return;
+  const bar = el('div', { class: 'mvbar', title: t('ev.motionBar') });
+  host.classList.add('has-mv');
+  host.append(bar);
+  const paint = () => {
+    const dur = video.duration;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+    const segs = motionSegments(data.boxes, { gap: 1.6 / (data.fps || 2), duration: dur });
+    bar.replaceChildren(...segs.map((s) => el('button', {
+      type: 'button', class: 'mv', title: fmtClock(s.from),
+      style: `left:${(s.from / dur) * 100}%;width:max(3px,${((s.to - s.from) / dur) * 100}%)`,
+      onclick: () => { video.currentTime = s.from; video.play?.().catch(() => {}); },
+    })));
+  };
+  if (video.readyState >= 1) paint(); else video.addEventListener('loadedmetadata', paint, { once: true });
+}
+const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
 // ---------- riquadro rosso che segue la figura (sovraimpressione: nel video non viene inciso nulla) ----------
 function attachTracks(video, wrap, rel, btn) {
   fetch(`/media/${rel}`).then((r) => r.json()).then((data) => {
     if (!data.boxes?.some(([, b]) => b.length)) return;
     const layer = el('div', { class: 'trk' });
     wrap.append(layer);
+    addMotionBar(video, wrap, data);
     const frames = data.boxes;
     const gap = 1.6 / (data.fps || 2); // oltre questo intervallo un riquadro non viene più disegnato
     const iou = (a, b) => {
@@ -828,7 +850,7 @@ async function loadPeople(kind = 'people') {
       } }),
       el('span', {}, autoOk ? t(objAuto ? 'people.autoObj' : 'people.auto') : t('people.autoNeed', { min: autoMin, n: p.faces })));
     // Immagini imparate da questo soggetto: da qui si tolgono o si spostano quelle assegnate per errore.
-    const samples = el('div', { class: 'samples', hidden: true });
+    const samples = el('div', { class: 'samples' });
     const loadSamples = async () => {
       samples.replaceChildren(el('p', { class: 'note' }, '…'));
       let list = [];
@@ -837,7 +859,7 @@ async function loadPeople(kind = 'people') {
         const move = el('select', { class: 'mini' }, new Option(t('people.sampleMove'), ''), ...others(p).map((o) => new Option(o.name || `${t('people.unknown')} #${o.id}`, o.id)), new Option(t('people.sampleNew'), 'new'));
         move.onchange = async () => {
           if (!move.value) return;
-          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadPeople(kind); /* ricarica conteggi e miniature di tutte le schede; gli elenchi già aperti restano aperti */ } catch (err) { toast(errorText(err), { kind: 'err' }); }
+          try { await api('POST', `/api/persons/${p.id}/faces/${f.id}/move`, { into: move.value === 'new' ? 'new' : Number(move.value) }); loadPeople(kind); /* ricarica conteggi e miniature delle schede */ loadSamples(); } catch (err) { toast(errorText(err), { kind: 'err' }); }
         };
         return el('div', { class: 'sample' },
           f.crop ? el('img', { src: `/media/${f.crop}`, alt: '', loading: 'lazy', onclick: () => showImage(f.crop, f.snapshot) }) : el('div', { class: 'noimg' }, '·'),
@@ -847,13 +869,24 @@ async function loadPeople(kind = 'people') {
             type: 'button', class: 'danger mini', title: t('people.sampleRemove'),
             onclick: async () => {
               if (!confirm(t('people.sampleConfirm'))) return;
-              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadPeople(kind); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+              try { await api('DELETE', `/api/persons/${p.id}/faces/${f.id}`); loadPeople(kind); loadSamples(); } catch (err) { toast(errorText(err), { kind: 'err' }); }
             },
           }, '✕ ' + t('people.sampleRemove')));
       };
       samples.replaceChildren(...(list.length ? list.map(sample) : [el('p', { class: 'note' }, t('people.noSamples'))]));
     };
-    if (openSamples.has(p.id)) { samples.hidden = false; loadSamples(); } // dopo un aggiornamento della lista, le immagini già aperte restano aperte
+    /** Tutte le immagini del soggetto in una finestra sopra la pagina (non più dentro la scheda). */
+    const openSamplesDialog = () => {
+      const dlg = el('dialog', { class: 'lightbox samples-dlg' },
+        el('h3', {}, p.name || `${t('people.unknown')} #${p.id}`),
+        samples,
+        el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => dlg.close() }, t('btn.close'))));
+      dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', () => dlg.remove());
+      document.body.append(dlg);
+      dlg.showModal();
+      loadSamples();
+    };
     return el('div', { class: `person ${knownClass(p)}` },
       p.crop ? el('img', { src: `/media/${p.crop}`, alt: '', onclick: () => showImage(p.crop) }) : noThumb(p),
       el('div', { class: 'pinfo' }, name, similar, auto,
@@ -861,14 +894,13 @@ async function loadPeople(kind = 'people') {
         el('div', { class: 'row' },
           el('button', { type: 'button', onclick: async () => { await api('PUT', `/api/persons/${p.id}`, { name: name.value }); loadPeople(kind); } }, t('people.rename')),
           el('button', { type: 'button', onclick: () => { personFilter = p.id; switchTab('events'); runSearch(); } }, t('ev.tabEvents')),
-          el('button', { type: 'button', onclick: () => { samples.hidden = !samples.hidden; if (samples.hidden) openSamples.delete(p.id); else { openSamples.add(p.id); loadSamples(); } } }, t('people.samples', { n: p.faces })),
+          el('button', { type: 'button', onclick: openSamplesDialog }, t('people.samples', { n: p.faces })),
           p.name && unknown.length ? el('button', { type: 'button', onclick: () => identifyAmongUnknown(p, byId, thrOf, mergeInto) }, t('people.ident')) : null,
           merge,
           el('button', {
             type: 'button', class: 'danger',
             onclick: async () => { if (confirm(t('people.deleteConfirm'))) { await api('DELETE', `/api/persons/${p.id}`); loadPeople(kind); } },
-          }, '✕')),
-        samples));
+          }, '✕'))));
   };
   // Persone, animali e veicoli sono tre schede separate, ciascuna divisa in due: chi ha già un nome e chi è
   // ancora da identificare (con un suggerimento da confermare va in cima). Le due parti stanno una sotto l'altra

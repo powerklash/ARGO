@@ -940,6 +940,7 @@ add({
   'kind.fire': ['Incendio', 'Fire', 'Incendie', 'Feuer', 'Incendio'],
   'kind.flood': ['Allagamento', 'Flood', 'Inondation', 'Überschwemmung', 'Inundación'],
   'ev.trackBox': ['Riquadro', 'Box', 'Cadre', 'Rahmen', 'Recuadro'],
+  'ev.motionBar': ['Movimento: clic per saltare', 'Motion: click to jump', 'Mouvement : cliquer pour aller', 'Bewegung: Klick zum Springen', 'Movimiento: clic para saltar'],
   'people.emptyVehicles': ['Nessun veicolo ancora. Attiva «Riconosci i singoli veicoli» nelle impostazioni.', 'No vehicles yet. Turn on “Recognise individual vehicles” in the settings.', 'Aucun véhicule pour l’instant. Activez « Reconnaître les véhicules individuellement » dans les réglages.', 'Noch keine Fahrzeuge. „Einzelne Fahrzeuge erkennen“ in den Einstellungen aktivieren.', 'Aún no hay vehículos. Activa «Reconocer vehículos individuales» en los ajustes.'],
   'people.simTo': ['Simile a «{name}» ({n}%)', 'Similar to “{name}” ({n}%)', 'Semblable à « {name} » ({n} %)', 'Ähnlich wie „{name}“ ({n} %)', 'Parecido a «{name}» ({n} %)'],
   'people.ident': ['Identifica tra sconosciuti', 'Identify among unknowns', 'Identifier parmi les inconnus', 'Unter Unbekannten identifizieren', 'Identificar entre desconocidos'],
