@@ -26,7 +26,7 @@ import * as recognition from './lib/recognition.js';
 import * as transcribe from './lib/transcribe.js';
 import * as eufyPush from './lib/eufy-push.js';
 import { cleanSkipKinds } from './lib/record-policy.js';
-import { cleanAudioFilter } from './lib/audio-filter.js';
+import { cleanAudioFilter, go2rtcAudioFilter } from './lib/audio-filter.js';
 import { cleanNotify } from './lib/cam-notify.js';
 import { usage } from './lib/usage.js';
 import { describeError } from './lib/api-errors.js';
@@ -163,11 +163,13 @@ function writeGo2rtcConfig() {
     if (cam.brand !== 'demo') {
       // Varianti "_a": stesso video, audio convertito in Opus (il WebRTC non legge l'AAC delle telecamere).
       // Il browser le usa solo per la telecamera selezionata, quindi ffmpeg parte solo per quella.
-      streams[`${cam.id}_main_a`] = `ffmpeg:${cam.id}_main#video=copy#audio=opus`;
-      streams[`${cam.id}_sub_a`] = `ffmpeg:${cam.id}_sub#video=copy#audio=opus`;
+      // Con il filtro dei rumori fissi attivo (impostazione della telecamera) l'audio si pulisce anche in diretta.
+      const af = go2rtcAudioFilter(cam);
+      streams[`${cam.id}_main_a`] = `ffmpeg:${cam.id}_main#video=copy#audio=opus${af}`;
+      streams[`${cam.id}_sub_a`] = `ffmpeg:${cam.id}_sub#video=copy#audio=opus${af}`;
       // Per i browser che non decodificano H.265 (telecamere che trasmettono in HEVC): conversione in H.264 al volo, solo quando
       // qualcuno apre il flusso. GO2RTC_HARDWARE=1 prova l'accelerazione hardware (serve /dev/dri nel contenitore).
-      for (const q of ['main', 'sub']) streams[`${cam.id}_${q}_h264`] = `ffmpeg:${cam.id}_${q}#video=h264#audio=opus${HW_SUFFIX}`;
+      for (const q of ['main', 'sub']) streams[`${cam.id}_${q}_h264`] = `ffmpeg:${cam.id}_${q}#video=h264#audio=opus${af}${HW_SUFFIX}`;
       // Flusso per parlare (campanello): come il principale ma con l'audio bidirezionale attivo.
       streams[`${cam.id}_talk`] = [...src.main.map((u) => u.replace('#backchannel=0', '')), `ffmpeg:${cam.id}_talk#audio=opus`];
     }
