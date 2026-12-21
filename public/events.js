@@ -733,7 +733,7 @@ function buildEventsTab() {
   sortBtn.onclick = () => { sortAsc = !sortAsc; paintSort(); go(); };
   paintSort();
   const emptyBtn = el('button', { type: 'button', id: 'ev-empty-btn', hidden: !isAdmin(), title: t('ev.emptyTitle') });
-  const emptyOpt = el('label', { class: 'ev-emptyopt', hidden: true }, el('input', { type: 'checkbox', onchange: (e) => { emptyImported = e.target.checked; go(); } }), ` ${t('ev.emptyImported')}`);
+  const emptyOpt = el('label', { class: 'ev-emptyopt', hidden: true }, el('span', {}, t('ev.emptyImported')), el('input', { type: 'checkbox', onchange: (e) => { emptyImported = e.target.checked; go(); } }));
   const emptyNote = el('p', { class: 'note', hidden: true }, t('ev.emptyNote'));
   const paintEmpty = () => {
     emptyBtn.textContent = `${emptyMode ? '✓ ' : ''}${t('ev.emptyBtn')}`;

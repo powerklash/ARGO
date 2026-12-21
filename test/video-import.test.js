@@ -134,6 +134,9 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   for (let i = 0; i < 150; i++) { last = (await s.call('GET', '/api/admin/import/status', s.cookie)).json; if (!last.running) break; await sleep(400); }
   assert.equal(last.imported, 0); assert.equal(last.failed, 1); assert.equal(last.skipped, 3); assert.equal(last.duplicatesTotal, 3);
   assert.deepEqual(last.duplicates.map((d) => [d.path, d.reason]).sort(), [['a.mp4', 'imported'], ['copia/a.mp4', 'imported'], ['sub/b.mkv', 'imported']]);
+  const dupA = last.duplicates.find((d) => d.path === 'a.mp4');
+  assert.equal(dupA.eventTs, Date.UTC(2024, 4, 6, 10, 11, 12)); // il report dice con che data sta il video già importato
+  assert.ok(dupA.eventId);
   fs.rmSync(path.join(s.disk, 'copia'), { recursive: true });
 
   // il Registro e la ricerca per data li trovano
@@ -187,4 +190,44 @@ test('importazione da disco esterno', { skip: !hasFfmpeg && 'ffmpeg non installa
   const e2 = (await s.call('GET', `/api/events/${e1.id}`, s.cookie)).json;
   assert.equal(e2.ts, Date.UTC(2024, 2, 2, 7, 18, 5));
   assert.ok(e2.meta.hubEnd > e2.ts);
+
+  // controllo dei video scelti sul computer: solo nome, dimensione e data; i già importati si riconoscono, i nuovi no
+  const ck = (await g('/api/admin/import/check-files', { files: [
+    { name: 'a.mp4', size: fs.statSync(path.join(s.disk, 'a.mp4')).size, modified: Math.round(fs.statSync(path.join(s.disk, 'a.mp4')).mtimeMs), path: 'cartella/a.mp4' },
+    { name: 'nuovo.mp4', size: 123, modified: 1700000000000, path: 'cartella/nuovo.mp4' },
+    { name: 'nuovo.mp4', size: 123, modified: 1700000000000, path: 'altra/nuovo.mp4' },
+    { name: 'note.txt', size: 1, modified: 1 },
+  ] })).json;
+  assert.equal(ck.found, 3); assert.deepEqual(ck.fresh, [1]); assert.equal(ck.duplicatesTotal, 2);
+  assert.deepEqual(ck.duplicates.map((d) => [d.path, d.reason]), [['cartella/a.mp4', 'imported'], ['altra/nuovo.mp4', 'repeated']]);
+
+  // l'archivio di Argo (cartella locale) non si può importare: i suoi video sono già in Argo
+  const arch = path.join(path.dirname(s.disk), 'arch');
+  fs.mkdirSync(path.join(arch, 'cam-app', '2024-04-04'), { recursive: true });
+  makeVideo(path.join(arch, 'cam-app', '2024-04-04', 'cam_0000c0de_125529_motion.mp4'));
+  makeVideo(path.join(arch, 'altro.mp4'));
+  const put = await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app', enabled: false });
+  assert.equal(put.status, 200, JSON.stringify(put.json));
+  // tutto il percorso scelto per l'archivio è escluso: non si sfoglia, non si controlla, non è tra i luoghi
+  assert.equal((await g(`/api/admin/import/browse?path=${encodeURIComponent(arch)}`)).status, 400);
+  assert.equal((await g(`/api/admin/import/browse?path=${encodeURIComponent(path.join(arch, 'cam-app'))}`)).status, 400);
+  assert.equal((await g('/api/admin/import/preview', { dir: arch })).status, 400);
+  assert.equal((await g('/api/admin/import/start', { dir: path.join(arch, 'cam-app', '2024-04-04') })).status, 400);
+  assert.ok(!(await g('/api/admin/import/places')).json.places.some((p) => p.path === arch));
+  assert.equal((await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app/../x', enabled: false })).status, 400);
+
+  // con l'archivio attivo, un video importato più vecchio di "archivia dopo N giorni" passa subito in archivio, a analisi finita
+  assert.equal((await s.call('PUT', '/api/admin/archive', s.cookie, { driver: 'folder', target: arch, dir: 'cam-app', enabled: true, afterDays: 1 })).status, 200);
+  assert.equal((await s.call('POST', '/api/admin/archive/test', s.cookie)).status, 200); // crea il marcatore della cartella
+  const old2 = await up('archiviami.mp4', bytes, { 'X-File-Modified': '1600000000000' });
+  assert.equal((await old2.json()).status, 'imported');
+  let moved;
+  for (let i = 0; i < 100; i++) {
+    moved = (await s.call('GET', '/api/events?limit=200', s.cookie)).json.events.find((e) => e.meta?.importName === 'archiviami.mp4');
+    if (moved?.archived) break;
+    await sleep(300);
+  }
+  assert.ok(moved?.archived, 'il video importato vecchio non è andato in archivio');
+  assert.ok(fs.existsSync(path.join(arch, 'cam-app', moved.clip)));
+  assert.ok(!fs.existsSync(path.join(s.data, 'events', moved.clip))); // tolto dal CT
 });

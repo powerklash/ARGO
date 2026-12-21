@@ -26,6 +26,7 @@ import * as recognition from './lib/recognition.js';
 import * as transcribe from './lib/transcribe.js';
 import * as eufyPush from './lib/eufy-push.js';
 import { cleanSkipKinds } from './lib/record-policy.js';
+import { cleanAudioFilter } from './lib/audio-filter.js';
 import { cleanNotify } from './lib/cam-notify.js';
 import { usage } from './lib/usage.js';
 import { describeError } from './lib/api-errors.js';
@@ -425,6 +426,8 @@ function cameraFromInput(body, previous) {
   if (battery !== undefined) cam.battery = battery;
   const skip = cleanSkipKinds('skipKinds' in body ? body.skipKinds : previous?.skipKinds);
   if (skip.length) cam.skipKinds = skip; // tipi di evento da non registrare
+  const audioFilter = cleanAudioFilter('audioFilter' in body ? body.audioFilter : previous?.audioFilter);
+  if (audioFilter !== 'off') cam.audioFilter = audioFilter; // filtro dei rumori fissi nell'audio dei filmati
   const notify = cleanNotify('notify' in body ? body.notify : previous?.notify);
   if (Object.keys(notify).length) cam.notify = notify; // avvisi per tipo: sì / no (assente = come le scelte generali)
   if (previous?.ha?.length) cam.ha = previous.ha; // le icone Home Assistant si modificano da un comando a parte
