@@ -17,6 +17,7 @@ import { initEvents, openEventsFor, openEventById } from './events.js';
 import { initJournal, openJournal } from './journal.js';
 import { pushLogout } from './push.js';
 import { mountHa, fillHaRows, readHaRows } from './ha.js';
+import { initShell } from './shell.js';
 
 // Icone occhio: aperto = privacy spenta, barrato = privacy attiva.
 const SVG = (inner) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
@@ -1119,6 +1120,7 @@ navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type =
   initDonate();
   initUpdate();
   initUsage();
+  initShell({ setFocus });
   // Solo sullo schermo del server (localhost): indirizzo e porta per aprire Argo dagli altri dispositivi.
   api('GET', '/api/host-info').then((h) => {
     if (!h?.host || !h.addresses?.length) return;
