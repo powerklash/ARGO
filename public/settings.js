@@ -774,7 +774,7 @@ async function build() {
     petNote.textContent = t('set.recPetsHint') + ' ' + (r.pets ? t('set.recPetsReady') : t('set.recPetsMissing'));
   }).catch(() => { models.textContent = t('set.recModels', { state: t('set.recMissing') }); });
   // Trascrizione dell'audio degli eventi (in locale)
-  const tr = { enabled: check(t('set.trEnabled'), s.transcription?.enabled !== false) };
+  const tr = { enabled: check(t('set.trEnabled'), s.transcription?.enabled === true) };
   const trLang = el('select', {}, ...TR_LANGS.map(([code, name]) => el('option', { value: code }, code === 'auto' ? t('set.trAuto') : name)));
   trLang.value = s.transcription?.language || 'it';
   const trModel = el('select', {}, el('option', { value: 'base' }, t('set.trModelBase')), el('option', { value: 'small' }, t('set.trModelSmall')));

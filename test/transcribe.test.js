@@ -46,9 +46,9 @@ test('una sillaba sola non è una trascrizione', () => {
 });
 
 test('impostazioni: lingua e modello sconosciuti tornano ai valori attuali', () => {
-  assert.deepEqual(settings.getSettings().transcription, { enabled: true, language: 'it', model: 'base' });
-  const s = settings.updateSettings({ transcription: { enabled: false, language: 'xx', model: 'huge' } });
-  assert.deepEqual(s.transcription, { enabled: false, language: 'it', model: 'base' });
+  assert.deepEqual(settings.getSettings().transcription, { enabled: false, language: 'it', model: 'base' });
+  const s = settings.updateSettings({ transcription: { enabled: true, language: 'xx', model: 'huge' } });
+  assert.deepEqual(s.transcription, { enabled: true, language: 'it', model: 'base' });
   assert.equal(settings.updateSettings({ transcription: { language: 'auto', model: 'small', enabled: true } }).transcription.language, 'auto');
   settings.updateSettings({ transcription: { language: 'it', model: 'base' } });
 });

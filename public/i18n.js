@@ -355,7 +355,7 @@ add({
   'set.recMissing': ['non installati (vedi tools/get-models.mjs)', 'not installed (see tools/get-models.mjs)', 'non installés (voir tools/get-models.mjs)', 'nicht installiert (siehe tools/get-models.mjs)', 'no instalados (ver tools/get-models.mjs)'],
   'set.recReady': ['pronti', 'ready', 'prêts', 'bereit', 'listos'],
   'set.transcription': ['Trascrizione audio', 'Audio transcription', 'Transcription audio', 'Audio-Transkription', 'Transcripción de audio'],
-  'set.trEnabled': ['Trascrivi l\'audio degli eventi', 'Transcribe the audio of events', 'Transcrire l\'audio des événements', 'Audio der Ereignisse transkribieren', 'Transcribir el audio de los eventos'],
+  'set.trEnabled': ['Trascrivi l\'audio di ogni evento (altrimenti solo su richiesta, dai dettagli dell\'evento)', 'Transcribe the audio of every event (otherwise only on request, from the event details)', 'Transcrire l\'audio de chaque événement (sinon seulement à la demande, depuis les détails)', 'Audio jedes Ereignisses transkribieren (sonst nur auf Anfrage, in den Ereignisdetails)', 'Transcribir el audio de cada evento (si no, solo bajo demanda, desde los detalles del evento)'],
   'set.trLanguage': ['Lingua parlata', 'Spoken language', 'Langue parlée', 'Gesprochene Sprache', 'Idioma hablado'],
   'set.trAuto': ['Riconosci automaticamente', 'Detect automatically', 'Détecter automatiquement', 'Automatisch erkennen', 'Detectar automáticamente'],
   'set.trModel': ['Modello', 'Model', 'Modèle', 'Modell', 'Modelo'],
