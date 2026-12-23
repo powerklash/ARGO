@@ -10,7 +10,9 @@ import { DatabaseSync } from 'node:sqlite';
 
 const DEPLOY = path.resolve(import.meta.dirname, '..', 'deploy');
 const have = (cmd) => spawnSync('sh', ['-c', `command -v ${cmd}`]).status === 0;
-const skip = !(have('bash') && have('openssl') && process.platform !== 'win32') && 'servono bash e openssl';
+// argo-backup runs on the Linux server and needs findmnt and the GNU options of realpath and stat (macOS has neither).
+const gnuTools = have('findmnt') && spawnSync('sh', ['-c', 'realpath -e / && stat -c %s /']).status === 0;
+const skip = !(have('bash') && have('openssl') && gnuTools && process.platform !== 'win32') && 'servono bash, openssl, findmnt e gli strumenti GNU';
 
 function machine(root, name) {
   const m = {

@@ -1,5 +1,6 @@
 // Rotte delle notifiche push (server vero, cartella temporanea): servizi ammessi, chiavi, limite di dispositivi,
 // ogni utente vede e cambia solo i propri dispositivi.
+import './support/no-go2rtc.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';

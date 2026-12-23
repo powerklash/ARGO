@@ -1,5 +1,6 @@
 // Rotte del cambio di indirizzo IP (server vero, cartelle temporanee): l'app non sceglie la scheda, convalida ogni campo,
 // scrive una sola richiesta alla volta e la conferma vale solo se arriva dal nuovo indirizzo.
+import './support/no-go2rtc.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

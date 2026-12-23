@@ -1,5 +1,6 @@
 // Rotte dei dischi USB (server vero, cartelle temporanee): l'app elenca i dischi, non sceglie mai percorsi né comandi,
 // scrive una sola richiesta alla volta con il solo nome della partizione e mostra l'ultimo esito (tradotto).
+import './support/no-go2rtc.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

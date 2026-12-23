@@ -1,5 +1,6 @@
 // Archived media stay available: after the archive pass moved clip, image and preview out of the CT, the server still serves
 // them (read back from the archive, Range included) and Events and Timeline still list the event.
+import './support/no-go2rtc.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

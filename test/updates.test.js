@@ -1,5 +1,6 @@
 // Aggiornamento da GitHub: numeri di versione, controllo (contro un finto GitHub locale), richiesta con il solo tag e
 // convalida del servizio di root (argo-update in modalità di prova).
+import './support/no-go2rtc.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
