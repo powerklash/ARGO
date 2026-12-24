@@ -40,6 +40,14 @@ Cameras Argo has been tried with on a real installation. Other models of the sam
 | Brand | Model | How it is connected | Notes |
 |---|---|---|---|
 | Reolink | Cameras behind a Reolink Home Hub (wired and battery) | Hub channels, via the hub | Events, privacy mode and hub recordings work; battery cameras can be woken |
+| Reolink | RLC-510A | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | RLC-520A | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | E1 | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | E1 Pro | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | E1 Zoom | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | Doorbell PoE | Direct or through the Home Hub | Doorbell events and two-way audio |
+| Reolink | Argus Solar | Direct or through the Home Hub | Battery camera; can be woken |
+| Reolink | Argus 4 Pro | Direct or through the Home Hub | Battery camera; can be woken |
 | Eufy | S340 (SoloCam, battery) | Local P2P | H.265: browsers that cannot decode it get an H.264 conversion |
 | Eufy | S40 (SoloCam, battery) | Local P2P | Woken at once on a push event; needs the account that owns the camera |
 | Eufy | T84A1 (wired entrance cameras) | Local P2P | Needs the account that owns the camera |

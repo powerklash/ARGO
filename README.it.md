@@ -40,6 +40,14 @@ Telecamere con cui Argo è stato provato su un'installazione reale. Gli altri mo
 | Marca | Modello | Collegamento | Note |
 |---|---|---|---|
 | Reolink | Telecamere dietro un Reolink Home Hub (cablate e a batteria) | Canali del hub, tramite il hub | Eventi, modalità privacy e registrazioni del hub funzionano; le telecamere a batteria si possono svegliare |
+| Reolink | RLC-510A | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | RLC-520A | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | E1 | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | E1 Pro | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | E1 Zoom | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | Doorbell PoE | Diretta o tramite il Home Hub | Eventi del campanello e audio bidirezionale |
+| Reolink | Argus Solar | Diretta o tramite il Home Hub | A batteria; si può svegliare |
+| Reolink | Argus 4 Pro | Diretta o tramite il Home Hub | A batteria; si può svegliare |
 | Eufy | S340 (SoloCam, a batteria) | P2P locale | H.265: i browser che non lo decodificano ricevono una conversione H.264 |
 | Eufy | S40 (SoloCam, a batteria) | P2P locale | Svegliata subito a un evento push; serve l'account proprietario della telecamera |
 | Eufy | T84A1 (telecamere cablate all'ingresso) | P2P locale | Serve l'account proprietario della telecamera |
