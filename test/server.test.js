@@ -1,4 +1,5 @@
 // Avvia il server vero su una cartella dati temporanea e prova i controlli di accesso.
+import './support/no-go2rtc.mjs';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';

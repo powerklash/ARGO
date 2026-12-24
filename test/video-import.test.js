@@ -1,5 +1,6 @@
 // Importazione di video da un disco esterno (server vero, cartelle temporanee): solo amministratore, solo cartelle sotto le
 // radici consentite, ogni video diventa un evento (con immagine e anteprima), niente doppioni, i file di partenza restano.
+import './support/no-go2rtc.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -32,7 +33,7 @@ test('data dal nome del file: letta nel fuso indicato, anche con l\'ora legale',
 });
 
 async function start() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'argo-imp-'));
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'argo-imp-'))); // on macOS the temp folder is behind a symlink
   const data = path.join(tmp, 'data');
   const mnt = path.join(tmp, 'mnt');
   const disk = path.join(mnt, 'usb-DISCO');
