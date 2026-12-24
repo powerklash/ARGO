@@ -12,6 +12,9 @@ Argo is a lightweight, local-first web app to manage multiple cameras (Reolink, 
 - Secrets, passwords, tokens, camera credentials, certificates, or anything from `data/`, `cameras.json`, `settings.json`, `eufy-account.json`, `*.db` (see `.gitignore`).
 - Private IP addresses, hostnames, the maintainer's personal name, or details of their home network. Use neutral examples (e.g. `192.0.2.10`, `example.local`, a generic user name).
 
+## Tested cameras list
+- README.md and README.it.md have a "Tested cameras" / "Telecamere provate" table. When the maintainer reports that a new camera model works (or one is verified in a PR), add a row to both files and a line to the CHANGELOG. Never list a model that was not actually tested, and never include IP addresses or serial numbers.
+
 ## Tests and checks
 - `npm test` runs `tools/check-errors.mjs` (error-message translations) and then `node --test test/*.test.js`. CI (`.github/workflows/test.yml`) also runs `npm audit --omit=dev --audit-level=high` for the app and for `tools/eufy-login`.
 - A new user-facing error message needs its translation in all five languages (it, en, fr, de, es) in `lib/errors-i18n.js`, otherwise `check-errors.mjs` fails.

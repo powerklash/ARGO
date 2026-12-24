@@ -33,6 +33,26 @@ A **local-first multi-camera viewer** for PC and phone. Watch Reolink, Eufy (loc
 - **Users and permissions**: admin and per-camera *watch* / *control* levels, scrypt passwords, brute-force lockout, CSRF protection.
 - Doorbell popup with two-way audio, Home Assistant icons/state (read-only token stored server side; monochrome Home Assistant icons with a multilingual search box, plus emoji), battery level icons, certificate download page for phones.
 
+## Tested cameras
+
+Cameras Argo has been tried with on a real installation. Other models of the same brands usually work too; if you try one that is not listed, please say so in an issue.
+
+| Brand | Model | How it is connected | Notes |
+|---|---|---|---|
+| Reolink | Cameras behind a Reolink Home Hub (wired and battery) | Hub channels, via the hub | Events, privacy mode and hub recordings work; battery cameras can be woken |
+| Reolink | RLC-510A | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | RLC-520A | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | E1 | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | E1 Pro | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | E1 Zoom | Direct or through the Home Hub | Events, privacy mode |
+| Reolink | Doorbell PoE | Direct or through the Home Hub | Doorbell events and two-way audio |
+| Reolink | Argus Solar | Direct or through the Home Hub | Battery camera; can be woken |
+| Reolink | Argus 4 Pro | Direct or through the Home Hub | Battery camera; can be woken |
+| Eufy | S340 (SoloCam, battery) | Local P2P | H.265: browsers that cannot decode it get an H.264 conversion |
+| Eufy | S40 (SoloCam, battery) | Local P2P | Woken at once on a push event; needs the account that owns the camera |
+| Eufy | T84A1 (wired entrance cameras) | Local P2P | Needs the account that owns the camera |
+| Tapo | C210 | ONVIF (port 2020) / RTSP | Found by the camera search; create a camera account in the Tapo app first |
+
 ## Screenshots
 
 > Demo data only: the cameras, people, pets and vehicles below are fictional, illustrated placeholders.

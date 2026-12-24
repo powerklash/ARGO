@@ -33,6 +33,26 @@ Visualizzatore **multi-telecamera locale** per PC e telefono. Reolink, Eufy (P2P
 - **Utenti e permessi**: amministratore e livelli *Guarda* / *Controlla* per telecamera, password scrypt, blocco dopo tentativi falliti, protezione CSRF.
 - Popup del campanello con audio bidirezionale, icone e stato Home Assistant (token solo sul server; icone monocromatiche di Home Assistant con ricerca in più lingue, oltre alle emoji), icone batteria, pagina per scaricare il certificato sul telefono.
 
+## Telecamere provate
+
+Telecamere con cui Argo è stato provato su un'installazione reale. Gli altri modelli delle stesse marche di solito funzionano; se ne provi uno non in elenco, segnalalo in una issue.
+
+| Marca | Modello | Collegamento | Note |
+|---|---|---|---|
+| Reolink | Telecamere dietro un Reolink Home Hub (cablate e a batteria) | Canali del hub, tramite il hub | Eventi, modalità privacy e registrazioni del hub funzionano; le telecamere a batteria si possono svegliare |
+| Reolink | RLC-510A | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | RLC-520A | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | E1 | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | E1 Pro | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | E1 Zoom | Diretta o tramite il Home Hub | Eventi, modalità privacy |
+| Reolink | Doorbell PoE | Diretta o tramite il Home Hub | Eventi del campanello e audio bidirezionale |
+| Reolink | Argus Solar | Diretta o tramite il Home Hub | A batteria; si può svegliare |
+| Reolink | Argus 4 Pro | Diretta o tramite il Home Hub | A batteria; si può svegliare |
+| Eufy | S340 (SoloCam, a batteria) | P2P locale | H.265: i browser che non lo decodificano ricevono una conversione H.264 |
+| Eufy | S40 (SoloCam, a batteria) | P2P locale | Svegliata subito a un evento push; serve l'account proprietario della telecamera |
+| Eufy | T84A1 (telecamere cablate all'ingresso) | P2P locale | Serve l'account proprietario della telecamera |
+| Tapo | C210 | ONVIF (porta 2020) / RTSP | Trovata dalla ricerca telecamere; prima crea l'account della telecamera nell'app Tapo |
+
 ## Immagini
 
 > Solo dati di esempio: telecamere, persone, animali e veicoli qui sotto sono fittizi (illustrazioni, interfaccia in inglese).
