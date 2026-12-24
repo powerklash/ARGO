@@ -856,7 +856,7 @@ function useFound(d) {
   if (!form.elements.name.value) form.elements.name.value = d.name || d.detail || d.host;
   const set = (key, value) => { const input = form.elements[`p_${key}`]; if (input && value) input.value = value; };
   if (brand === 'custom') set('mainUrl', `rtsp://${d.host}:${d.rtspPort || 554}/`);
-  else set('host', d.host);
+  else { set('host', d.host); set('port', d.port); }
   if (brand === 'eufyp2p') { set('serial', d.serial); form.elements.battery.checked = !!d.battery; }
   if (d.hub) { // canale di un hub Reolink: stesso utente e password delle telecamere già aggiunte sull'hub (restano sul server)
     set('channel', d.channel);
