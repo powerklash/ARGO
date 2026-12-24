@@ -33,6 +33,17 @@ A **local-first multi-camera viewer** for PC and phone. Watch Reolink, Eufy (loc
 - **Users and permissions**: admin and per-camera *watch* / *control* levels, scrypt passwords, brute-force lockout, CSRF protection.
 - Doorbell popup with two-way audio, Home Assistant icons/state (read-only token stored server side; monochrome Home Assistant icons with a multilingual search box, plus emoji), battery level icons, certificate download page for phones.
 
+## Tested cameras
+
+Cameras Argo has been tried with on a real installation. Other models of the same brands usually work too; if you try one that is not listed, please say so in an issue.
+
+| Brand | Model | How it is connected | Notes |
+|---|---|---|---|
+| Reolink | Cameras behind a Reolink Home Hub (wired and battery) | Hub channels, via the hub | Events, privacy mode and hub recordings work; battery cameras can be woken |
+| Eufy | S340 | Local P2P | H.265: browsers that cannot decode it get an H.264 conversion |
+| Eufy | SoloCam T8170 (battery) | Local P2P | Woken at once on a push event; needs the account that owns the camera |
+| Tapo | C210 | ONVIF (port 2020) / RTSP | Found by the camera search; create a camera account in the Tapo app first |
+
 ## Screenshots
 
 > Demo data only: the cameras, people, pets and vehicles below are fictional, illustrated placeholders.
