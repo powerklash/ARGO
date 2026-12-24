@@ -40,8 +40,9 @@ Telecamere con cui Argo è stato provato su un'installazione reale. Gli altri mo
 | Marca | Modello | Collegamento | Note |
 |---|---|---|---|
 | Reolink | Telecamere dietro un Reolink Home Hub (cablate e a batteria) | Canali del hub, tramite il hub | Eventi, modalità privacy e registrazioni del hub funzionano; le telecamere a batteria si possono svegliare |
-| Eufy | S340 | P2P locale | H.265: i browser che non lo decodificano ricevono una conversione H.264 |
-| Eufy | SoloCam T8170 (a batteria) | P2P locale | Svegliata subito a un evento push; serve l'account proprietario della telecamera |
+| Eufy | S340 (SoloCam, a batteria) | P2P locale | H.265: i browser che non lo decodificano ricevono una conversione H.264 |
+| Eufy | S40 (SoloCam, a batteria) | P2P locale | Svegliata subito a un evento push; serve l'account proprietario della telecamera |
+| Eufy | T84A1 (telecamere cablate all'ingresso) | P2P locale | Serve l'account proprietario della telecamera |
 | Tapo | C210 | ONVIF (porta 2020) / RTSP | Trovata dalla ricerca telecamere; prima crea l'account della telecamera nell'app Tapo |
 
 ## Immagini

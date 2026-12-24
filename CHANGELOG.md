@@ -8,7 +8,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 - Camera search: a Tapo camera found without credentials was added as generic ONVIF on port 80 and never connected. The search now recognises Tapo from the realm of its RTSP login request, and any ONVIF camera that does not use port 80 (for example 2020) gets the port it answered on filled in the form.
 
 ### Added
-- README: a table of the cameras tested so far (Reolink Home Hub, Eufy S340 and SoloCam T8170, Tapo C210), kept up to date from now on.
+- README: a table of the cameras tested so far (Reolink Home Hub, Eufy S340, S40 and T84A1, Tapo C210), kept up to date from now on.
 
 ### Changed
 - Development only: tests also pass on macOS (the backup tests are skipped when `findmnt` or the GNU `realpath`/`stat` are missing, the video import test resolves the real temp path) and no longer leave a real go2rtc running that could take the cameras away from an Argo in use on the same computer. Nothing changes for installations.
