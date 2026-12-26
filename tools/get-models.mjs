@@ -39,7 +39,8 @@ const WHISPER = {
   ],
 };
 // Ricerca delle persone in costume o svestite (encoder di immagini di CLIP ViT-B/32, licenza MIT, ~89 MB):
-//   node tools/get-models.mjs --attire
+//   node tools/get-models.mjs --attire        anche questo modello
+//   node tools/get-models.mjs --only-attire   solo questo (lo usa install.sh)
 const ATTIRE = { file: 'clip_vit_b32_vision_q8.onnx', url: 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_quantized.onnx', size: 89117001, sha256: '583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299' };
 const asked = process.argv.slice(2).find((a) => a === '--transcribe' || a.startsWith('--transcribe='));
 const whisperName = asked ? (asked.split('=')[1] || 'base') : null;
@@ -52,8 +53,9 @@ fs.mkdirSync(DIR, { recursive: true });
 const jobs = whisperName
   ? WHISPER[whisperName].map((m) => ({ ...m, dir: path.join(DIR, `whisper-${whisperName}`), url: `${HF}/whisper-${whisperName}/resolve/main/${m.path}` }))
   : [];
-if (process.argv.slice(2).includes('--attire')) jobs.push({ ...ATTIRE, dir: DIR });
-if (!process.argv.slice(2).includes('--only-transcribe')) jobs.unshift(...MODELS.map((m) => ({ ...m, dir: DIR, url: `${BASE}/${m.dir}/${m.file}` })));
+const onlyAttire = process.argv.slice(2).includes('--only-attire');
+if (onlyAttire || process.argv.slice(2).includes('--attire')) jobs.push({ ...ATTIRE, dir: DIR });
+if (!onlyAttire && !process.argv.slice(2).includes('--only-transcribe')) jobs.unshift(...MODELS.map((m) => ({ ...m, dir: DIR, url: `${BASE}/${m.dir}/${m.file}` })));
 
 let failed = false;
 for (const m of jobs) {
@@ -74,7 +76,15 @@ for (const m of jobs) {
     failed = true;
     continue;
   }
-  fs.writeFileSync(target, buf);
+  try {
+    fs.writeFileSync(`${target}.part`, buf);   // poi si rinomina: un file a metà non passa per un modello installato
+    fs.renameSync(`${target}.part`, target);
+  } catch (err) {
+    fs.rmSync(`${target}.part`, { force: true });   // un file parziale non deve tenere occupato il disco dei dati
+    console.error(`  scrittura non riuscita: ${err.code || err.message}`);
+    failed = true;
+    continue;
+  }
   console.log('  ok, impronta verificata');
 }
 process.exit(failed ? 1 : 0);

@@ -5,7 +5,7 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 ## 2026.12.11 — 2026-12-26
 
 ### Added
-- Smart search for people in swimwear or undressed (administrator): searching "swimsuit", "costume", "nudo" and similar words shows the events whose picture was classified that way, so they can be checked and deleted in bulk with the usual confirmation. A button analyses the events that have not been analysed yet; nothing runs on its own and nothing is deleted automatically. Needs an extra local model (CLIP ViT-B/32 image encoder, about 89 MB): `node tools/get-models.mjs --attire`. No picture leaves the server.
+- Smart search for people in swimwear or undressed (administrator): searching "swimsuit", "costume", "nudo" and similar words shows the events whose picture was classified that way, so they can be checked and deleted in bulk with the usual confirmation. A button analyses the events that have not been analysed yet; nothing runs on its own and nothing is deleted automatically. It uses an extra local model (CLIP ViT-B/32 image encoder, about 89 MB), which `install.sh` downloads by itself on every update (also from the app) and with `--with-models`; if the download fails the update still succeeds. Running from a checkout: `node tools/get-models.mjs --attire`. No picture leaves the server.
 
 ## 2026.12.10 — 2026-12-26
 
