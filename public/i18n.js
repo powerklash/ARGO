@@ -204,6 +204,8 @@ add({
   'brand.custom': ['URL personalizzato (RTSP / HTTP)', 'Custom URL (RTSP / HTTP)', 'URL personnalisée (RTSP / HTTP)', 'Eigene URL (RTSP / HTTP)', 'URL personalizada (RTSP / HTTP)'],
   'brand.demo': ['Demo (immagine di prova)', 'Demo (test image)', 'Démo (image de test)', 'Demo (Testbild)', 'Demo (imagen de prueba)'],
   'field.host': ['Indirizzo IP / host', 'IP address / host', 'Adresse IP / hôte', 'IP-Adresse / Host', 'Dirección IP / host'],
+  'field.host2': ['Indirizzo IP Wi-Fi di riserva', 'Backup Wi-Fi IP address', 'Adresse IP Wi-Fi de secours', 'Ersatz-IP-Adresse (WLAN)', 'Dirección IP Wi-Fi de reserva'],
+  'ph.host2': ['opzionale: usato se il cavo non risponde', 'optional: used if the cable does not answer', 'facultatif : utilisée si le câble ne répond pas', 'optional: wird genutzt, wenn das Kabel nicht antwortet', 'opcional: se usa si el cable no responde'],
   'field.username': ['Utente', 'User', 'Utilisateur', 'Benutzer', 'Usuario'],
   'field.password': ['Password', 'Password', 'Mot de passe', 'Passwort', 'Contraseña'],
   'field.protocol': ['Protocollo', 'Protocol', 'Protocole', 'Protokoll', 'Protocolo'],

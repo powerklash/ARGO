@@ -664,7 +664,7 @@ function renderFields(brandId, params = {}) {
     } else {
       input = document.createElement('input');
       input.type = f.type;
-      if (f.placeholder) input.placeholder = f.key === 'host' && brandId === 'eufyp2p' ? t('ph.hostAuto') : f.placeholder;
+      if (f.placeholder) input.placeholder = f.key === 'host' && brandId === 'eufyp2p' ? t('ph.hostAuto') : f.key === 'host2' ? t('ph.host2') : f.placeholder;
       if (f.min !== undefined) input.min = f.min;
       if (f.max !== undefined) input.max = f.max;
       if (f.type === 'password') {

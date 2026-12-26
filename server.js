@@ -59,6 +59,7 @@ import os from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { localize, langOf } from './lib/errors-i18n.js';
 import { BRANDS, buildSources, normalizeParams, publicBrands, publicCamera } from './lib/brands.js';
+import * as hostFallback from './lib/host-fallback.js';
 import { ROOT, DATA, GO2RTC_BIN, IS_WINDOWS } from './lib/paths.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -260,6 +261,7 @@ function restartGo2rtc() {
   if (!queuedRestart) {
     queuedRestart = restarting
       .then(() => new Promise((r) => setTimeout(r, 300)))
+      .then(() => hostFallback.checkAll(cameras).catch(() => {})) // indirizzo cablato o Wi-Fi: si sceglie prima di scrivere la configurazione
       .then(() => {
         queuedRestart = null;
         return killGo2rtc();
@@ -1494,7 +1496,12 @@ let patchTimer = null;
 await auth.ensureAdmin();
 front.listen(PORT, HOST, () => {
   console.log(`Argo pronta: ${serverIsTls ? 'https' : 'http'}://${HOST === '0.0.0.0' ? '<indirizzo-del-server>' : 'localhost'}:${PORT}`);
-  startGo2rtc();
+  hostFallback.checkAll(cameras).catch(() => {}).then(startGo2rtc);
+  // Telecamere con indirizzo di riserva Wi-Fi: se cambia quello in uso, i flussi si ricollegano all'altro.
+  hostFallback.monitor(() => cameras, (cams) => {
+    console.log(`[rete] indirizzo in uso cambiato: ${cams.map((c) => `${c.name} → ${hostFallback.hostOf(c)}`).join(', ')}`);
+    restartGo2rtc();
+  });
   eufy.startWatcher(() => cameras);
   privacy.start(() => cameras);
   haLib.startPolling(() => cameras.flatMap((c) => (c.ha || []).map((h) => h.entity)));
