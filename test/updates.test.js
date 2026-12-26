@@ -46,7 +46,7 @@ async function fakeGitHub(tags) {
     hits.push(req.url);
     const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.url.startsWith('/repos/powerklash/ARGO/tags')) return send(200, tags.map((name) => ({ name })));
-    if (req.url === '/repos/powerklash/ARGO/releases/tags/v2026.12.10') return send(200, { body: '### Added\n- Update from GitHub\n\u0007bell', published_at: '2026-12-12T10:00:00Z' });
+    if (req.url === '/repos/powerklash/ARGO/releases/tags/v2099.1.1') return send(200, { body: '### Added\n- Update from GitHub\n\u0007bell', published_at: '2026-12-12T10:00:00Z' });
     return send(404, { message: 'Not Found' });
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -80,7 +80,7 @@ async function start(extraEnv) {
 }
 
 test('rotte: controllo, richiesta con il solo tag trovato, una alla volta, esito del servizio', async (t) => {
-  const gh = await fakeGitHub(['v0.4.0', 'v2026.12.2', 'v2026.12.10', 'v2026.12.9', 'nightly']);
+  const gh = await fakeGitHub(['v0.4.0', 'v2026.12.2', 'v2099.1.1', 'v2026.12.9', 'nightly']);
   const s = await start({ UPDATE_HELPER: '1', ARGO_UPDATE_API: gh.url });
   t.after(() => { s.srv.kill('SIGKILL'); gh.srv.close(); });
 
@@ -90,38 +90,38 @@ test('rotte: controllo, richiesta con il solo tag trovato, una alla volta, esito
   assert.equal(gh.hits.length, 0);                                                      // niente rete finché non si controlla
 
   // senza una versione trovata non si può chiedere nulla
-  assert.equal((await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2026.12.10' })).status, 409);
+  assert.equal((await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2099.1.1' })).status, 409);
   assert.ok(!fs.existsSync(s.req));
 
   const c = (await s.call('POST', '/api/admin/update/check', s.cookie)).json;
-  assert.equal(c.available, true); assert.equal(c.latest.tag, 'v2026.12.10'); assert.equal(c.latest.version, '2026.12.10');
-  assert.equal(c.latest.url, 'https://github.com/powerklash/ARGO/releases/tag/v2026.12.10');
+  assert.equal(c.available, true); assert.equal(c.latest.tag, 'v2099.1.1'); assert.equal(c.latest.version, '2099.1.1');
+  assert.equal(c.latest.url, 'https://github.com/powerklash/ARGO/releases/tag/v2099.1.1');
   assert.match(c.latest.notes, /Update from GitHub/); assert.ok(!c.latest.notes.includes('\u0007'));
   assert.ok(c.checkedAt > 0); assert.equal(c.checkError, null);
 
   // il tag lo ha trovato il server: quello che dice il browser deve coincidere
-  for (const tag of ['v2026.12.9', 'v2026.12.11', '../../etc/passwd', '', 'v2026.12.10; reboot']) {
+  for (const tag of ['v2026.12.9', 'v2099.1.2', '../../etc/passwd', '', 'v2099.1.1; reboot']) {
     assert.equal((await s.call('POST', '/api/admin/update/apply', s.cookie, { tag })).status, 409, tag);
     assert.ok(!fs.existsSync(s.req));
   }
-  const ok = await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2026.12.10', url: 'https://evil.example/x.tgz', repo: 'evil/evil' });
+  const ok = await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2099.1.1', url: 'https://evil.example/x.tgz', repo: 'evil/evil' });
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
-  assert.equal(fs.readFileSync(s.req, 'utf8'), 'v2026.12.10');                          // solo il tag, nient'altro
+  assert.equal(fs.readFileSync(s.req, 'utf8'), 'v2099.1.1');                          // solo il tag, nient'altro
   if (process.platform !== 'win32') assert.equal(fs.statSync(s.req).mode & 0o777, 0o600);
   assert.equal(ok.json.requestPending, true);
-  const again = await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2026.12.10' }, 'en');
+  const again = await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2099.1.1' }, 'en');
   assert.equal(again.status, 409); assert.match(again.json.error, /already in progress/);
 
   // esito scritto dal servizio di root: l'app lo mostra solo con parole note
   fs.rmSync(s.req);
-  fs.writeFileSync(path.join(s.status, 'update-status.json'), JSON.stringify({ state: 'failed', step: 'install', tag: 'v2026.12.10', from: '2026.12.2', at: new Date().toISOString(), error: 'health', rolledBack: true, extra: 'x' }));
+  fs.writeFileSync(path.join(s.status, 'update-status.json'), JSON.stringify({ state: 'failed', step: 'install', tag: 'v2099.1.1', from: '2026.12.2', at: new Date().toISOString(), error: 'health', rolledBack: true, extra: 'x' }));
   const f = (await s.call('GET', '/api/admin/update', s.cookie)).json;
-  assert.deepEqual(f.status, { state: 'failed', step: 'install', tag: 'v2026.12.10', from: '2026.12.2', at: f.status.at, error: 'health', rolledBack: true });
+  assert.deepEqual(f.status, { state: 'failed', step: 'install', tag: 'v2099.1.1', from: '2026.12.2', at: f.status.at, error: 'health', rolledBack: true });
   // "in corso" da più di 40 minuti = interrotto: non blocca una nuova richiesta
-  fs.writeFileSync(path.join(s.status, 'update-status.json'), JSON.stringify({ state: 'running', step: 'download', tag: 'v2026.12.10', from: '2026.12.2', at: new Date(Date.now() - 41 * 60_000).toISOString() }));
+  fs.writeFileSync(path.join(s.status, 'update-status.json'), JSON.stringify({ state: 'running', step: 'download', tag: 'v2099.1.1', from: '2026.12.2', at: new Date(Date.now() - 41 * 60_000).toISOString() }));
   assert.equal((await s.call('GET', '/api/admin/update', s.cookie)).json.status.state, 'failed');
-  fs.writeFileSync(path.join(s.status, 'update-status.json'), JSON.stringify({ state: 'running', step: 'backup', tag: 'v2026.12.10', from: '2026.12.2', at: new Date().toISOString() }));
-  assert.equal((await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2026.12.10' })).status, 409);
+  fs.writeFileSync(path.join(s.status, 'update-status.json'), JSON.stringify({ state: 'running', step: 'backup', tag: 'v2099.1.1', from: '2026.12.2', at: new Date().toISOString() }));
+  assert.equal((await s.call('POST', '/api/admin/update/apply', s.cookie, { tag: 'v2099.1.1' })).status, 409);
 });
 
 test('controllo senza rete: nessun avviso e nessun errore', async (t) => {
