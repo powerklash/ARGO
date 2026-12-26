@@ -257,6 +257,7 @@ export function chipText(c) {
     case 'hours': return t('hours.range', { a: c.v[0], b: c.v[1] });
     case 'plate': return `${t('chip.plate')} ${c.v}`;
     case 'kind': return t(`kind.${c.v}`);
+    case 'attire': return t('chip.attire');
     case 'vtype': return t(`vtype.${c.v}`);
     case 'color': return t(`color.${c.v}`);
     default: return String(c.v); // cam, person
@@ -484,10 +485,16 @@ function renderBulk() {
       onclick: async () => {
         if (!selected.size || !confirm(t('ev.bulkConfirm', { n: selected.size }))) return;
         try {
-          const r = await api('POST', '/api/events/delete-many', { ids: [...selected] });
-          results = results.filter((e) => !selected.has(e.id));
-          selected.clear();
-          toast(t('ev.deleted', { n: r.deleted }));
+          const ids = [...selected];
+          let deleted = 0;
+          for (let i = 0; i < ids.length; i += 500) { // il server ne accetta 500 per richiesta
+            const part = ids.slice(i, i + 500);
+            deleted += (await api('POST', '/api/events/delete-many', { ids: part })).deleted;
+            const gone = new Set(part);
+            results = results.filter((e) => !gone.has(e.id));
+            for (const id of part) selected.delete(id);
+          }
+          toast(t('ev.deleted', { n: deleted }));
           renderResults();
           renderBulk();
         } catch (err) { toast(errorText(err), { kind: 'err' }); }
@@ -700,6 +707,37 @@ function renderResults() {
   $('#ev-empty').hidden = results.length > 0;
 }
 
+let attireSearch = false;
+let attireTimer = null;
+/** Sotto una ricerca di costumi: quanti eventi restano da analizzare, con il pulsante per farlo. */
+async function paintAttire() {
+  clearTimeout(attireTimer);
+  const box = $('#ev-attire');
+  box.hidden = !attireSearch;
+  if (!attireSearch) return;
+  const st = await api('GET', '/api/attire/status');
+  if (!box.isConnected || !attireSearch) return;
+  const note = (text) => el('span', { class: 'note' }, text);
+  if (!st.ready) return box.replaceChildren(note(t('ev.attireMissing')));
+  if (st.running) {
+    box.replaceChildren(note(t('ev.attireRunning', { done: st.done, total: st.total })));
+    clearTimeout(attireTimer);
+    attireTimer = setTimeout(async () => {
+      if (!$('#events').open) return;
+      const now = await api('GET', '/api/attire/status').catch(() => null);
+      if (now && !now.running) runSearch().catch(() => {}); // finita: si ricaricano i risultati
+      else paintAttire().catch(() => {});
+    }, 3000);
+    return;
+  }
+  box.replaceChildren(note(t('ev.attireNote')), ...(st.failed ? [note(t('ev.attireFailed', { n: st.failed }))] : []), ...(st.pending ? [el('button', {
+    type: 'button',
+    onclick: async () => {
+      try { await api('POST', '/api/attire/scan'); await paintAttire(); } catch (err) { toast(errorText(err), { kind: 'err' }); }
+    },
+  }, t('ev.attireScan', { n: st.pending }))] : []));
+}
+
 async function runSearch(reset = true) {
   const q = new URLSearchParams();
   const text = $('#ev-q').value.trim();
@@ -711,14 +749,21 @@ async function runSearch(reset = true) {
   if (personFilter) q.set('person', personFilter);
   if (sortAsc) q.set('order', 'asc');
   if (emptyMode) { q.set('empty', '1'); if (emptyImported) q.set('imported', '1'); }
-  q.set('limit', '48');
+  const page = attireSearch && !reset ? 200 : 48;
+  q.set('limit', String(page));
   q.set('offset', reset ? '0' : String(results.length));
-  const r = await api('GET', `/api/events?${q}`);
+  let r = await api('GET', `/api/events?${q}`);
+  attireSearch = r.interpreted.some((c) => c.k === 'attire');
+  if (attireSearch && reset && r.events.length === 48) { // ricerca dei costumi: pagina più grande, per selezionare tutto in una volta
+    q.set('limit', '200');
+    r = await api('GET', `/api/events?${q}`);
+  }
   results = reset ? r.events : [...results, ...r.events];
   $('#ev-chips').replaceChildren(...(r.interpreted.length
     ? [el('span', { class: 'note' }, t('ev.understood')), ...r.interpreted.map((c) => el('span', { class: 'chip' }, chipText(c)))]
     : []));
-  $('#ev-more').hidden = r.events.length < 48;
+  $('#ev-more').hidden = r.events.length < Number(q.get('limit'));
+  paintAttire().catch((err) => toast(errorText(err), { kind: 'err' }));
   renderResults();
 }
 
@@ -770,7 +815,7 @@ function buildEventsTab() {
   paintEmpty();
   const form = el('form', { class: 'ev-form', onsubmit: go }, input, cam, add, sortBtn, emptyBtn, el('button', { class: 'primary', type: 'submit' }, t('ev.go')));
   cam.onchange = go;
-  return el('section', { id: 'ev-tab-events' }, form, emptyNote, emptyOpt, tagBox, el('div', { id: 'ev-chips', class: 'chips' }), el('div', { id: 'ev-bulk', class: 'ev-bulk' }),
+  return el('section', { id: 'ev-tab-events' }, form, emptyNote, emptyOpt, tagBox, el('div', { id: 'ev-chips', class: 'chips' }), el('div', { id: 'ev-attire', class: 'ev-bulk', hidden: true }), el('div', { id: 'ev-bulk', class: 'ev-bulk' }),
     el('div', { class: 'ev-split' },
       el('div', { id: 'ev-listwrap', class: 'ev-listwrap' },
         el('div', { id: 'ev-results', class: 'ev-grid' }), el('p', { id: 'ev-empty', class: 'note', hidden: true }, t('ev.none')),

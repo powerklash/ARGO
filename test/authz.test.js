@@ -129,6 +129,8 @@ const routes = () => [
   ['GET', '/api/recognition/progress', ADMIN],
   ['GET', '/api/persons', ADMIN],
   ['GET', '/api/persons/pending', ADMIN],
+  ['GET', '/api/attire/status', ADMIN],
+  ['POST', '/api/attire/scan', ADMIN],
   ['GET', '/api/events', USER],
   ['GET', '/api/events?limit=-1', USER],
   ['GET', '/api/events/unseen', USER],
