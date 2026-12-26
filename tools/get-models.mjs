@@ -38,6 +38,9 @@ const WHISPER = {
     { file: 'vocab.json', path: 'vocab.json', size: 1036584, sha256: '50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a' },
   ],
 };
+// Ricerca delle persone in costume o svestite (encoder di immagini di CLIP ViT-B/32, licenza MIT, ~89 MB):
+//   node tools/get-models.mjs --attire
+const ATTIRE = { file: 'clip_vit_b32_vision_q8.onnx', url: 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_quantized.onnx', size: 89117001, sha256: '583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299' };
 const asked = process.argv.slice(2).find((a) => a === '--transcribe' || a.startsWith('--transcribe='));
 const whisperName = asked ? (asked.split('=')[1] || 'base') : null;
 if (whisperName && !WHISPER[whisperName]) { console.error(`modello sconosciuto: ${whisperName} (base o small)`); process.exit(2); }
@@ -49,6 +52,7 @@ fs.mkdirSync(DIR, { recursive: true });
 const jobs = whisperName
   ? WHISPER[whisperName].map((m) => ({ ...m, dir: path.join(DIR, `whisper-${whisperName}`), url: `${HF}/whisper-${whisperName}/resolve/main/${m.path}` }))
   : [];
+if (process.argv.slice(2).includes('--attire')) jobs.push({ ...ATTIRE, dir: DIR });
 if (!process.argv.slice(2).includes('--only-transcribe')) jobs.unshift(...MODELS.map((m) => ({ ...m, dir: DIR, url: `${BASE}/${m.dir}/${m.file}` })));
 
 let failed = false;

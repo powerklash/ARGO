@@ -93,6 +93,7 @@ Requirements: Node.js 22+, ffmpeg in `PATH`, and the [go2rtc](https://github.com
 npm install
 node tools/get-models.mjs   # optional: recognition models (~100 MB)
 node tools/get-models.mjs --transcribe   # optional: speech-to-text model for event audio (~80 MB)
+node tools/get-models.mjs --attire   # optional: swimwear/nudity search, to find and delete those events (~89 MB)
 node server.js              # http://localhost:8780
 ```
 

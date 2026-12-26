@@ -361,6 +361,7 @@ dialog .ev-form input, dialog .ev-form select { margin-top: 0; }
 .ev-card.sel { outline: 2px solid var(--accent); background: #1b2b3f; }
 .ev-bulk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .ev-bulk:empty { display: none; }
+#ev-attire[hidden] { display: none; }
 .ev-card .ev-check { font-size: 22px; flex: none; line-height: 1; }
 .ev-card.checked { outline: 2px solid var(--danger); background: #2b1b1b; }
 .ev-card img, .ev-card .noimg { width: 140px; flex: none; }
