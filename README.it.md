@@ -93,6 +93,7 @@ Servono Node.js 22+, ffmpeg nel `PATH` e il programma [go2rtc](https://github.co
 npm install
 node tools/get-models.mjs   # facoltativo: modelli di riconoscimento (~100 MB)
 node tools/get-models.mjs --transcribe   # facoltativo: modello per trascrivere l'audio degli eventi (~80 MB)
+node tools/get-models.mjs --attire   # facoltativo: ricerca di costumi e nudo, per trovare ed eliminare quegli eventi (~89 MB)
 node server.js              # http://localhost:8780
 ```
 

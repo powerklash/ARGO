@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Added
+- Smart search for people in swimwear or undressed (administrator): searching "swimsuit", "costume", "nudo" and similar words shows the events whose picture was classified that way, so they can be checked and deleted in bulk with the usual confirmation. A button analyses the events that have not been analysed yet; nothing runs on its own and nothing is deleted automatically. Needs an extra local model (CLIP ViT-B/32 image encoder, about 89 MB): `node tools/get-models.mjs --attire`. No picture leaves the server.
+
 ## 2026.12.10 — 2026-12-26
 
 ### Added
