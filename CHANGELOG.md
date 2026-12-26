@@ -2,7 +2,7 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
-## Unreleased
+## 2026.12.10 — 2026-12-26
 
 ### Added
 - Cameras with both Ethernet and Wi-Fi (for example the Reolink E1 family) can have a backup Wi-Fi address next to the main one. Argo uses the cable address while it answers, switches the streams and the camera API to the Wi-Fi address when it does not (checked every 30 seconds), and goes back to the cable as soon as it answers again. The saved camera is not changed. Available for Reolink, Eufy (RTSP), RTSP and ONVIF cameras.
