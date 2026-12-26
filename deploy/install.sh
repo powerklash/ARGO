@@ -8,7 +8,8 @@
 #                                                    aggiornamento: app, Node.js (ultima versione della stessa linea),
 #                                                    pacchetti di sistema, servizio systemd. I dati e /etc/cam-app.env
 #                                                    restano; HTTPS e strumento Eufy come nell'installazione esistente.
-#   opzioni:  --with-models        scarica i modelli del riconoscimento volti/mezzi e della trascrizione audio (~150 MB)
+#   opzioni:  --with-models        scarica i modelli del riconoscimento volti/mezzi, trascrizione audio e ricerca costumi/nudo (~240 MB;
+#                                  quest'ultimo arriva comunque con ogni --update)
 #             --with-eufy-login    installa lo strumento di accesso Eufy (tools/eufy-login)
 #             --no-tls             non crea il certificato HTTPS autofirmato (es. dietro un reverse proxy)
 #             --renew-ca           crea una nuova autorità locale (con i vincoli sui nomi): va REINSTALLATA su tutti i
@@ -612,6 +613,14 @@ if [ -f "$APP_DIR/server.js" ]; then
   fi
 else
   log "Ambiente pronto. Il servizio partirà dopo l'installazione dell'app (--tarball)."
+fi
+
+# Modello della ricerca «costume / nudo»: arriva da solo con ogni aggiornamento (e con --with-models). Si scarica a servizio
+# già riavviato, così non allunga il fermo; se non riesce, installazione e aggiornamento restano validi.
+if [ "$ENV_ONLY" -eq 0 ] && { [ "$UPDATE" -eq 1 ] || [ "$WITH_MODELS" -eq 1 ]; } && systemctl is-active --quiet cam-app; then
+  log "Modello per la ricerca di costumi e nudo (~89 MB, SHA-256 verificato)"
+  timeout 900 runuser -u "$SVC_USER" -- env DATA_DIR="$DATA_DIR" node "$APP_DIR/tools/get-models.mjs" --only-attire \
+    || warn "modello non scaricato; si riprova al prossimo aggiornamento, oppure: runuser -u $SVC_USER -- env DATA_DIR=$DATA_DIR node $APP_DIR/tools/get-models.mjs --only-attire"
 fi
 
 scheme=http; [ -f "$CONF_DIR/tls.crt" ] && grep -q '^TLS_CERT=' "$ENV_FILE" && scheme=https
