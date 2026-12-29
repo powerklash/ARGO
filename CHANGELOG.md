@@ -4,6 +4,9 @@ From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month
 
 ## Unreleased
 
+### Changed
+- Events: videos no longer start on their own. Opening the Events page or choosing an event shows the player with its picture, and the video starts when you press play.
+
 ### Security
 - Hardened the live video proxy and the handling of malformed requests. Updating is recommended.
 
