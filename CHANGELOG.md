@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Security
+- Hardened the live video proxy and the handling of malformed requests. Updating is recommended.
+
 ## 2026.12.11 — 2026-12-26
 
 ### Added

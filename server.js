@@ -1362,13 +1362,17 @@ const redirectToLogin = (res, url) => {
 };
 
 // ---------- server ----------
+/** The requested URL, or null when it cannot be parsed. */
+const requestUrl = (req) => { try { return new URL(req.url, 'http://localhost'); } catch { return null; } };
+
 function onRequest(req, res) {
   langStore.run(langOf(req), () => handleRequest(req, res));
 }
 
 function handleRequest(req, res) {
   securityHeaders(res, req);
-  const url = new URL(req.url, 'http://localhost');
+  const url = requestUrl(req);
+  if (!url) return res.writeHead(400).end();
   const p = url.pathname;
   try {
     if (p === '/healthz') return json(res, 200, { ok: true });
@@ -1419,23 +1423,29 @@ server ??= http.createServer(onRequest);
 server.requestTimeout = 3600_000; // video grandi caricati dall'amministratore (importazione): il limite di Node è 5 minuti per richiesta
 
 // WebSocket verso go2rtc (segnalazione WebRTC + flusso MSE), con le stesse regole del proxy HTTP.
+// The two sides are joined only after go2rtc has accepted the WebSocket (101), and only the WebSocket headers are sent to it.
+const WS_HEADERS = ['sec-websocket-key', 'sec-websocket-version', 'sec-websocket-protocol', 'sec-websocket-extensions', 'user-agent'];
+const refuseUpgrade = (socket, status) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`, () => socket.destroy());
+
 server.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url, 'http://localhost');
-  const user = userOf(req);
-  if (!user || !url.pathname.startsWith('/go2rtc/') || !sameOrigin(req) || !go2rtcAllowed(user, 'GET', url)) {
-    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-    return;
+  socket.on('error', () => socket.destroy()); // first, so that a client reset is always handled
+  const url = requestUrl(req);
+  if (!url || req.method !== 'GET' || String(req.headers.upgrade).toLowerCase() !== 'websocket' || !req.headers['sec-websocket-key']) {
+    return refuseUpgrade(socket, '400 Bad Request');
   }
-  const upstream = net.connect(GO2RTC_API.port, GO2RTC_API.host, () => {
-    const headers = { ...req.headers, host: `${GO2RTC_API.host}:${GO2RTC_API.port}` };
-    delete headers.origin; // già verificata qui sopra
-    delete headers.cookie;
-    const lines = [`GET ${url.pathname.slice('/go2rtc'.length)}${url.search} HTTP/1.1`];
-    for (const [k, v] of Object.entries(headers)) lines.push(`${k}: ${v}`);
-    upstream.write(lines.join('\r\n') + '\r\n\r\n');
-    if (head?.length) upstream.write(head);
-    socket.pipe(upstream).pipe(socket);
-  });
+  let user, allowed;
+  try {
+    user = userOf(req);
+    allowed = !!user && url.pathname.startsWith('/go2rtc/') && sameOrigin(req) && go2rtcAllowed(user, 'GET', url);
+  } catch (err) {
+    console.error('[upgrade]', err);
+    return refuseUpgrade(socket, '500 Internal Server Error');
+  }
+  if (!allowed) return refuseUpgrade(socket, '403 Forbidden');
+  const headers = { Connection: 'Upgrade', Upgrade: 'websocket' };
+  for (const h of WS_HEADERS) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
+  const upstream = http.request({ ...GO2RTC_API, path: url.pathname.slice('/go2rtc'.length) + url.search, headers, agent: false });
+  let upSocket = null;
   // Il video resta aperto finché il browser lo tiene: si registra per poterlo chiudere quando il permesso sparisce
   // (chiudere il WebSocket fa chiudere a go2rtc anche il collegamento WebRTC che ne dipende).
   const camId = STREAM_RE.exec(url.searchParams.get('src') || '')?.[1] || null;
@@ -1444,18 +1454,36 @@ server.on('upgrade', (req, socket, head) => {
     unregister();
     socket.destroy();
     upstream.destroy();
+    upSocket?.destroy();
   };
-  upstream.on('error', close);
-  upstream.on('close', close);
-  socket.on('error', close);
+  const fail = () => {
+    unregister();
+    upstream.destroy();
+    if (!socket.destroyed && !upSocket) refuseUpgrade(socket, '502 Bad Gateway');
+  };
+  upstream.on('upgrade', (res, up, upHead) => {
+    upSocket = up;
+    up.on('error', close);
+    up.on('close', close);
+    if (res.statusCode !== 101 || socket.destroyed) return close();
+    const lines = ['HTTP/1.1 101 Switching Protocols'];
+    for (let i = 0; i < res.rawHeaders.length; i += 2) lines.push(`${res.rawHeaders[i]}: ${res.rawHeaders[i + 1]}`);
+    socket.write(`${lines.join('\r\n')}\r\n\r\n`);
+    if (upHead.length) socket.write(upHead);
+    if (head?.length) up.write(head);
+    socket.pipe(up).pipe(socket);
+  });
+  upstream.on('response', fail); // go2rtc refused the WebSocket
+  upstream.on('error', fail);
   socket.on('close', close);
+  upstream.end();
 });
 
 // Server interno (solo 127.0.0.1): il flusso grezzo delle Eufy per il solo ffmpeg avviato da go2rtc.
 http
   .createServer((req, res) => {
-    const p = new URL(req.url, 'http://localhost').pathname;
-    const cam = p.startsWith('/internal/eufy/') && cameras.find((c) => c.id === decodeURIComponent(p.slice('/internal/eufy/'.length)) && c.brand === 'eufyp2p');
+    const p = requestUrl(req)?.pathname || '';
+    const cam = p.startsWith('/internal/eufy/') && cameras.find((c) => p === `/internal/eufy/${c.id}` && c.brand === 'eufyp2p');
     if (!cam) return res.writeHead(404).end();
     res.writeHead(200, { 'Content-Type': 'video/h264', 'Cache-Control': 'no-store', Connection: 'close' });
     return eufy.streamTo(cam, res);
