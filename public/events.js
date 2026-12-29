@@ -559,7 +559,7 @@ function showDetail(e) {
   for (const c of $$('.ev-card', $('#ev-results'))) c.classList.toggle('sel', Number(c.dataset.id) === e.id);
   box.classList.add('open');
   // Si guarda l'anteprima leggera (se già pronta); il filmato originale, alla massima qualità, si scarica.
-  const video = e.clip ? el('video', { src: `/media/${e.preview || e.clip}`, controls: true, autoplay: true, playsInline: true, poster: e.snapshot ? `/media/${e.snapshot}` : undefined }) : null;
+  const video = e.clip ? el('video', { src: `/media/${e.preview || e.clip}`, controls: true, playsInline: true, poster: e.snapshot ? `/media/${e.snapshot}` : undefined }) : null;
   const boxBtn = el('button', { type: 'button', hidden: true }, '');
   const media = video
     ? el('div', { class: 'vwrap' }, video)

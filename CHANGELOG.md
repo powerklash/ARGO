@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## Unreleased
+
+### Changed
+- Events: videos no longer start on their own. Opening the Events page or choosing an event shows the player with its picture, and the video starts when you press play.
+
 ## 2026.12.11 — 2026-12-26
 
 ### Added
