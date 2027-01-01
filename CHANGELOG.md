@@ -2,6 +2,11 @@
 
 From 2026.12.1 on, versions follow the calendar like Home Assistant: `year.month.number` (the number counts the releases of that month, starting at 1). Earlier versions are numbered 0.x.
 
+## 2027.1.1 — 2027-01-01
+
+### Fixed
+- Eufy cameras: a camera that disappears without closing its connection (restart, network drop) left the live video hanging forever, shown as offline in Argo while it was online in the Eufy app, until the service was restarted. After 30 seconds without video the connection is now closed, and a new one is opened at the next request.
+
 ## 2026.12.12 — 2026-12-29
 
 ### Changed
